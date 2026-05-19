@@ -16,7 +16,7 @@ repos:
 
       - id: ruff-linter
         name: ruff-linter
-        entry: poetry run ruff check
+        entry: poetry run ruff check --fix
         language: system
         types: [python]
         require_serial: true
