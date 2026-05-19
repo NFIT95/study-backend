@@ -1,0 +1,34 @@
+name: "code-quality"
+description: "scans for security vulnerabilities, formats, lints"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run Bandit to scan code for security vulnerabilities
+      run: |
+        poetry run bandit -c pyproject.toml -l -ii -r . -f json -o bandit-report.json
+      shell: bash
+
+    - name: Upload JSON Bandit report
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: bandit-report
+        path: bandit-report.json
+        retention-days: 5
+
+    - name: Run Ruff to FORMAT code
+      run: poetry run ruff format --check .
+      shell: bash
+
+    - name: Run Ruff to LINT code
+      run: poetry run ruff check .
+      shell: bash
+
+    - name: Run Pyright to type check code
+      run: poetry run pyright .
+      shell: bash
+
+    - name: Run Pylint to DEEP LINT code
+      run: poetry run pylint ./src
+      shell: bash

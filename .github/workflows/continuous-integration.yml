@@ -1,0 +1,49 @@
+name: continuous-integration
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo with submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+    
+      - name: Setup Runner
+        uses: ./.github/actions/setup
+
+      - name: Dependencies Security
+        uses: ./.github/actions/dependencies_security
+
+  code-quality:
+    needs: dependencies-security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo with submodules
+        uses: actions/checkout@v6
+
+      - name: Setup Runner
+        uses: ./.github/actions/setup
+
+      - name: Code Quality
+        uses: ./.github/actions/code_quality
+
+  # unit-test-code-coverage:
+  #   needs: code-quality
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Checkout repo with submodules
+  #       uses: actions/checkout@v6
+
+  #     - name: Setup Runner
+  #       uses: ./.github/actions/setup
+
+  #     - name: Unit Test
+  #       uses: ./.github/actions/unit_test

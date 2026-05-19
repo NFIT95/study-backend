@@ -1,0 +1,27 @@
+name: "runner-setup"
+description: "installs Python, Poetry, in GitHub runner"
+
+inputs:
+  python-version:
+    required: false
+    default: "3.13"
+  poetry-version:
+    required: false
+    default: "2.2.1"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Poetry
+      run: pipx install poetry==${{ inputs.poetry-version }}
+      shell: bash
+
+    - name: Install dependencies
+      run: |
+        poetry install --no-interaction --no-ansi --with dev
+      shell: bash

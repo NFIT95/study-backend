@@ -1,0 +1,17 @@
+name: "unit-test"
+description: "checks for unit tests code coverage"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run tests with pytest and check coverage
+      run: poetry run pytest
+      shell: bash
+
+    - name: Upload coverage HTML report
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: unit-test-coverage-html-report
+        path: htmlcov
+        retention-days: 5

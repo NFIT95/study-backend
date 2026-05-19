@@ -6,16 +6,138 @@ authors = [
     {name = "NFIT95",email = "112330659+NFIT95@users.noreply.github.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<4.0"
 dependencies = [
-    "fastapi (>=0.136.1,<0.137.0)",
-    "sqlalchemy (>=2.0.49,<3.0.0)",
-    "alembic (>=1.18.4,<2.0.0)"
+    "pydantic==2.12.5",
+    "fastapi==0.136.1",
+    "sqlalchemy==2.0.49",
+    "asyncpg==0.31",
+    "uvicorn==0.34.0"
 ]
 
+[tool.poetry.group.dev.dependencies]
+pytest = "==9.0.3"
+pytest-cov = "==6.1.1"
+ruff = "==0.15.10"
+pre-commit = "==4.5.1"
+pylint = "==4.0.4"
+pyright = "==1.1.407"
+pip-audit = "==2.10.0"
+bandit = "==1.9.2"
+
+[tool.pytest.ini_options]
+addopts = "-v --cov=src --cov-report=term --cov-report=term-missing --cov-report=html --cov-fail-under=70"
+
 [tool.poetry]
-packages = [{include = "study_backend", from = "src"}]
+package-mode = false
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 100
+indent-width = 4
+namespace-packages = ["src/study_backend"]
+output-format = "pylint"
+show-fixes = true
+
+[tool.ruff.lint]
+select = [
+    "A",
+    "C4",
+    "DTZ",
+    "EM",
+    "INT",
+    "ICN",
+    "TID",
+    "TD",
+    "ARG",
+    "I",
+    "N",
+    "PERF",
+    "UP",
+    "FURB"
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pyright]
+include = ["src/study_backend"]
+pythonVersion = "3.13"
+pythonPlatform = "Linux"
+strictListInference = true
+strictDictionaryInference = true
+strictSetInference = true
+reportMissingImports = false
+reportMissingModuleSource = false
+reportUnusedImport = false
+reportUnusedClass = false
+reportUnusedFunction = false
+reportDuplicateImport = false
+reportAbstractUsage = false
+reportPrivateImportUsage = false
+reportConstantRedefinition = false
+reportDeprecated = false
+reportMissingSuperCall = false
+reportUnusedExcept = false
+reportUnusedExpression = false
+reportImplicitOverride = false
+reportUnusedVariable = false
+
+[tool.pylint.main]
+jobs = 0
+py-version = "3.13"
+
+[tool.pylint.classes]
+defining-attr-methods = ["__init__"]
+
+[tool.pylint.design]
+max-args = 10
+max-attributes = 8
+max-bool-expr = 4
+max-branches = 6
+max-locals = 15
+max-parents = 3
+max-public-methods = 10
+max-returns = 6
+max-statements = 60
+min-public-methods = 2
+
+[tool.pylint.format]
+max-line-length = 100
+max-module-lines = 600
+
+[tool.pylint."messages control"]
+disable = [
+    "format",
+    "line-too-long",
+    "trailing-whitespace",
+    "missing-final-newline",
+    "trailing-newlines",
+    "bad-indentation",
+    "wrong-import-order",
+    "wrong-import-position",
+    "ungrouped-imports",
+    "invalid-name",
+    "unused-variable",
+    "undefined-variable",
+    "unused-argument",
+    "consider-using-f-string",
+    "useless-object-inheritance",
+    "super-with-arguments",
+    "use-implicit-booleaness-not-len",
+    "redefined-builtin",
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "abstract-class-instantiated"
+]
+
+[tool.bandit]
+exclude_dirs = [
+    ".venv",
+    ".ruff_cache",
+    ".github"
+]
