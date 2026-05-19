@@ -1,0 +1,11 @@
+services:
+  study-backend-dev-local:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: study-backend-dev-local
+    container_name: study_backend_dev_local
+    stdin_open: true
+    tty: true
+    volumes:
+      - .:/app
