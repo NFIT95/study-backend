@@ -1,0 +1,36 @@
+repos:
+  - repo: local
+    hooks:
+      - id: bandit
+        name: bandit
+        entry: poetry run bandit -c pyproject.toml -l -ii -r . -f json -o bandit-report.json
+        language: system
+        pass_filenames: false
+
+      - id: ruff-formatter
+        name: ruff-formatter
+        entry: poetry run ruff format
+        language: system
+        types: [python]
+        require_serial: true
+
+      - id: ruff-linter
+        name: ruff-linter
+        entry: poetry run ruff check
+        language: system
+        types: [python]
+        require_serial: true
+
+      - id: pyright
+        name: pyright
+        entry: poetry run pyright
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pylint
+        name: pylint
+        entry: poetry run pylint
+        language: system
+        types: [python]
+        require_serial: true

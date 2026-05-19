@@ -1,49 +1,34 @@
-name: continuous-integration
+name: "code-quality"
+description: "scans for security vulnerabilities, formats, lints"
 
-on:
-  push:
-  pull_request:
+runs:
+  using: "composite"
+  steps:
+    - name: Run Bandit to scan code for security vulnerabilities
+      run: |
+        poetry run bandit -c pyproject.toml -l -ii -r . -f json -o bandit-report.json
+      shell: bash
 
-permissions:
-  contents: read
+    - name: Upload JSON Bandit report
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: bandit-report
+        path: bandit-report.json
+        retention-days: 5
 
-jobs:
-  dependencies-security:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo with submodules
-        uses: actions/checkout@v6
-        with:
-          submodules: recursive
-    
-      - name: Setup Runner
-        uses: ./.github/actions/setup
+    - name: Run Ruff to FORMAT code
+      run: poetry run ruff format --check .
+      shell: bash
 
-      - name: Dependencies Security
-        uses: ./.github/actions/dependencies_security
+    - name: Run Ruff to LINT code
+      run: poetry run ruff check .
+      shell: bash
 
-  code-quality:
-    needs: dependencies-security
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo with submodules
-        uses: actions/checkout@v6
+    - name: Run Pyright to type check code
+      run: poetry run pyright .
+      shell: bash
 
-      - name: Setup Runner
-        uses: ./.github/actions/setup
-
-      - name: Code Quality
-        uses: ./.github/actions/code_quality
-
-  # unit-test-code-coverage:
-  #   needs: code-quality
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Checkout repo with submodules
-  #       uses: actions/checkout@v6
-
-  #     - name: Setup Runner
-  #       uses: ./.github/actions/setup
-
-  #     - name: Unit Test
-  #       uses: ./.github/actions/unit_test
+    - name: Run Pylint to DEEP LINT code
+      run: poetry run pylint ./src
+      shell: bash
