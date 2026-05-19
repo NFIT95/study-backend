@@ -1,0 +1,18 @@
+[project]
+name = "study-backend"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "NFIT95",email = "112330659+NFIT95@users.noreply.github.com"}
+]
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+]
+
+[tool.poetry]
+packages = [{include = "study_backend", from = "src"}]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
