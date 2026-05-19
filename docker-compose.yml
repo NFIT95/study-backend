@@ -1,6 +1,8 @@
 services:
   backend:
-    build: .Dockerfile
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: study_backend_api
     ports:
       - "8000:8000"
