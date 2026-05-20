@@ -20,15 +20,32 @@ trades_table = Table(
     "trades",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("product_id", Integer, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False),
+    Column(
+        "product_id",
+        Integer,
+        ForeignKey("products.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
     Column(
         "counterparty_id",
         Integer,
         ForeignKey("counterparties.id", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     ),
-    Column("trade_date", Date, nullable=False),
-    Column("direction", String(10), nullable=False),  # 'Buy' or 'Sell'
+    Column(
+        "trade_date",
+        Date,
+        nullable=False,
+        index=True,
+    ),
+    Column(
+        "direction",
+        String(10),
+        nullable=False,
+        index=True,
+    ),  # 'Buy' or 'Sell'
     Column("quantity", Numeric(15, 4), nullable=False),
     Column("price_per_unit", Numeric(19, 6), nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
@@ -43,22 +60,41 @@ shipments_table = Table(
         Integer,
         ForeignKey("transport_assets.id", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     ),
-    Column("carrier_id", Integer, ForeignKey("carriers.id", ondelete="RESTRICT"), nullable=False),
+    Column(
+        "carrier_id",
+        Integer,
+        ForeignKey("carriers.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
     Column(
         "origin_location_id",
         Integer,
         ForeignKey("locations.id", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     ),
     Column(
         "destination_location_id",
         Integer,
         ForeignKey("locations.id", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     ),
-    Column("estimated_arrival", Date, nullable=False),
-    Column("actual_arrival", Date),
+    Column(
+        "estimated_arrival",
+        Date,
+        nullable=False,
+        index=True,
+    ),
+    Column(
+        "actual_arrival",
+        Date,
+        nullable=False,
+        index=True,
+    ),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
 )
 
@@ -66,11 +102,40 @@ deliveries_table = Table(
     "deliveries",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("trade_id", Integer, ForeignKey("trades.id", ondelete="RESTRICT"), nullable=False),
-    Column("location_id", Integer, ForeignKey("locations.id", ondelete="RESTRICT"), nullable=False),
-    Column("shipment_id", Integer, ForeignKey("shipments.id", ondelete="RESTRICT"), nullable=False),
+    Column(
+        "trade_id",
+        Integer,
+        ForeignKey("trades.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
+    Column(
+        "location_id",
+        Integer,
+        ForeignKey("locations.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
+    Column(
+        "shipment_id",
+        Integer,
+        ForeignKey("shipments.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    ),
     Column("delivered_quantity", Float, nullable=False),
-    Column("delivery_date", Date),
-    Column("status", String(50), nullable=False, server_default="Pending"),
+    Column(
+        "delivery_date",
+        Date,
+        nullable=False,
+        index=True,
+    ),
+    Column(
+        "status",
+        String(50),
+        nullable=False,
+        server_default="Pending",
+        index=True,
+    ),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
 )
