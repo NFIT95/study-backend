@@ -10,6 +10,9 @@ class DbEngine:
 
     def initialize_db_async_engine(self):
         """Initialize db async engine!"""
+        if not DATABASE_URL:
+            msg_error: str = "DATABASE_URL environment variable is missing!"
+            raise ValueError(msg_error)
         async_db_engine: AsyncEngine = create_async_engine(
             DATABASE_URL,
             echo=True,  # for local dev only

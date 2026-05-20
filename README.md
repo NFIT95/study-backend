@@ -2,7 +2,7 @@
 
 ## Database Schema
 
-Below is the Entity-Relationship Diagram for our OLTP database architecture:
+Below is the OLTP ERD:
 
 ```mermaid
 erDiagram
