@@ -1,7 +1,7 @@
 """Module to store the async engine to connect to the postgresql db!"""
 
 from configs import DATABASE_URL
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 
 class DbEngine:
@@ -10,7 +10,7 @@ class DbEngine:
 
     def initialize_db_async_engine(self):
         """Initialize db async engine!"""
-        async_db_engine = create_async_engine(
+        async_db_engine: AsyncEngine = create_async_engine(
             DATABASE_URL,
             echo=True,  # for local dev only
         )
