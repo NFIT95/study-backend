@@ -2,6 +2,7 @@
 
 ## OLTP SCHEMA
 
+```mermaid
 erDiagram
     %% 1. PRODUCT & MEASUREMENT MASTER DATA
     COMMODITY {
