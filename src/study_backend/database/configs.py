@@ -2,4 +2,4 @@
 
 import os
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL: str | None = os.getenv("DATABASE_URL")
