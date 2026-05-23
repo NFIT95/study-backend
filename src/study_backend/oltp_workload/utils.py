@@ -17,14 +17,14 @@ class QueryInputsChecker:
         """Check query inputs!
 
         Args:
+            metadata (MetaData): SQLAlchemy global metadata registry.
             table_name (Any): name of the table to query.
             select_cols (Any): cols to select from the table.
-            metadata (MetaData): SQLAlchemy global metadata registry.
             logger (logging.Logger) = a customer logger, defaults to module logger if not passed.
         """
+        self.metadata: MetaData = metadata
         self.table_name: Any = table_name
         self.select_cols: Any = select_cols
-        self.metadata: MetaData = metadata
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     def check_table_name(self) -> None:
