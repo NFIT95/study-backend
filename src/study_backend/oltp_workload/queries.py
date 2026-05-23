@@ -26,11 +26,12 @@ class QueryService:
         """Get all records from one table!
 
         Args:
-            table_name (str): name of the table to query.
+            connection (AsyncConnection): an async connection to a db.
+            table_name (str): table to select from the db.
             select_cols (list[str]): cols to select from the table.
 
         Returns:
-            all_records (list[RowMapping]): a list of records where each record is a dict.
+            all_records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
         """
 
         query_inputs_checker: QueryInputsChecker = QueryInputsChecker(
