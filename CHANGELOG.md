@@ -2,3 +2,6 @@
 
 ### 19/05/2025
 - repo set up
+
+### 23/05/2025
+- update schema design and queries
