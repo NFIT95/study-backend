@@ -1,1 +1,1 @@
-"""Module to store simple queries for oltp workloads!"""
+"""Module to store queries for oltp workloads!"""
