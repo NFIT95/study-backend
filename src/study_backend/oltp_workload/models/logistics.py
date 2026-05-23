@@ -12,6 +12,7 @@ transport_modes_table = Table(
     Column("name", String(50), unique=True, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 carriers_table = Table(
@@ -22,6 +23,7 @@ carriers_table = Table(
     Column("contact_info", String(500)),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 transport_assets_table = Table(
@@ -31,7 +33,7 @@ transport_assets_table = Table(
     Column(
         "transport_mode_id",
         Integer,
-        ForeignKey("transport_modes.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.transport_modes.id", ondelete="RESTRICT"),
         nullable=False,
     ),
     Column("name", String(255), nullable=False),
@@ -39,4 +41,5 @@ transport_assets_table = Table(
     Column("capacity", Float),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )

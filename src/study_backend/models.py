@@ -2,4 +2,6 @@
 
 from sqlalchemy import MetaData
 
-metadata: MetaData = MetaData()
+from study_backend.configs import SQL_ALCHEMY_NAMING_CONVENTIONS
+
+metadata: MetaData = MetaData(naming_convention=SQL_ALCHEMY_NAMING_CONVENTIONS)

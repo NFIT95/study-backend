@@ -5,7 +5,6 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
-    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -23,14 +22,14 @@ trades_table = Table(
     Column(
         "product_id",
         Integer,
-        ForeignKey("products.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.products.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "counterparty_id",
         Integer,
-        ForeignKey("counterparties.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.counterparties.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
@@ -49,6 +48,7 @@ trades_table = Table(
     Column("quantity", Numeric(15, 4), nullable=False),
     Column("price_per_unit", Numeric(19, 6), nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 shipments_table = Table(
@@ -58,28 +58,28 @@ shipments_table = Table(
     Column(
         "transport_asset_id",
         Integer,
-        ForeignKey("transport_assets.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.transport_assets.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "carrier_id",
         Integer,
-        ForeignKey("carriers.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.carriers.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "origin_location_id",
         Integer,
-        ForeignKey("locations.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.locations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "destination_location_id",
         Integer,
-        ForeignKey("locations.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.locations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
@@ -96,6 +96,7 @@ shipments_table = Table(
         index=True,
     ),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 deliveries_table = Table(
@@ -105,25 +106,25 @@ deliveries_table = Table(
     Column(
         "trade_id",
         Integer,
-        ForeignKey("trades.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.trades.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "location_id",
         Integer,
-        ForeignKey("locations.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.locations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
     Column(
         "shipment_id",
         Integer,
-        ForeignKey("shipments.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.shipments.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     ),
-    Column("delivered_quantity", Float, nullable=False),
+    Column("delivered_quantity", Numeric(15, 4), nullable=False),
     Column(
         "delivery_date",
         Date,
@@ -138,4 +139,5 @@ deliveries_table = Table(
         index=True,
     ),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
+    schema="oltp",
 )

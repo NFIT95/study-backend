@@ -12,6 +12,7 @@ commodities_table = Table(
     Column("name", String(50), unique=True, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 units_of_measure_table = Table(
@@ -22,6 +23,7 @@ units_of_measure_table = Table(
     Column("description", String(100)),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 products_table = Table(
@@ -29,12 +31,15 @@ products_table = Table(
     metadata,
     Column("id", Integer, primary_key=True),
     Column(
-        "commodity_id", Integer, ForeignKey("commodities.id", ondelete="RESTRICT"), nullable=False
+        "commodity_id",
+        Integer,
+        ForeignKey("oltp.commodities.id", ondelete="RESTRICT"),
+        nullable=False,
     ),
     Column(
         "default_unit_id",
         Integer,
-        ForeignKey("units_of_measure.id", ondelete="RESTRICT"),
+        ForeignKey("oltp.units_of_measure.id", ondelete="RESTRICT"),
         nullable=False,
     ),
     Column("name", String(100), nullable=False),
@@ -42,4 +47,5 @@ products_table = Table(
     Column("ticker", String(20), unique=True),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )

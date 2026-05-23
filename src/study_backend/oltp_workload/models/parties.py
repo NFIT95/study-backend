@@ -14,6 +14,7 @@ counterparties_table = Table(
     Column("status", String(50), nullable=False, server_default="Active"),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
 
 locations_table = Table(
@@ -25,4 +26,5 @@ locations_table = Table(
     Column("capacity", Float),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),  # pylint: disable=not-callable
     Column("updated_at", DateTime(timezone=True), onupdate=func.now(), nullable=True),  # pylint: disable=not-callable
+    schema="oltp",
 )
