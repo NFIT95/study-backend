@@ -6,6 +6,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     Numeric,
     String,
@@ -43,7 +44,7 @@ trades_table = Table(
     Column(
         "trade_date",
         Date,
-        nullable=False,
+        primary_key=True,  # required for partitioning in postgresql
         index=True,
         comment="The official execution date when the trade agreement was legally finalized.",
     ),
@@ -53,7 +54,7 @@ trades_table = Table(
         nullable=False,
         index=True,
         comment="The side of the transaction from the firm's perspective (typically 'Buy' or 'Sell').",
-    ),  # 'Buy' or 'Sell'
+    ),
     Column(
         "quantity",
         Numeric(15, 4),
@@ -73,6 +74,7 @@ trades_table = Table(
         nullable=False,
         comment="Timestamp of when the trade record was initially created in the system.",
     ),
+    postgresql_partition_by="RANGE (trade_date)",
     schema="oltp",
 )
 
@@ -127,7 +129,7 @@ shipments_table = Table(
     Column(
         "actual_arrival",
         Date,
-        nullable=False,
+        primary_key=True,  # required for partitioning in postgresql
         index=True,
         comment="Recorded date when the shipment physically arrived at its destination (ATA).",
     ),
@@ -138,6 +140,7 @@ shipments_table = Table(
         nullable=False,
         comment="Timestamp of when the shipment record was initially created in the system.",
     ),
+    postgresql_partition_by="RANGE (actual_arrival)",
     schema="oltp",
 )
 
@@ -153,7 +156,6 @@ deliveries_table = Table(
     Column(
         "trade_id",
         Integer,
-        ForeignKey("oltp.trades.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
         comment="Foreign key linking to the specific commercial trade contract this delivery is fulfilling.",
@@ -169,7 +171,6 @@ deliveries_table = Table(
     Column(
         "shipment_id",
         Integer,
-        ForeignKey("oltp.shipments.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
         comment="Foreign key linking to the specific logistics movement (shipment) that physically executed this delivery.",
@@ -181,13 +182,6 @@ deliveries_table = Table(
         comment="The actual measured volume or mass physically delivered, which may differ slightly from the original trade quantity due to operational variances or loss.",
     ),
     Column(
-        "delivery_date",
-        Date,
-        nullable=False,
-        index=True,
-        comment="The official date the physical transfer of the commodity was completed and ownership typically transfers.",
-    ),
-    Column(
         "status",
         String(50),
         nullable=False,
@@ -196,11 +190,43 @@ deliveries_table = Table(
         comment="Current lifecycle state of the delivery (e.g., Pending, In Transit, Discharging, Completed, Reconciled).",
     ),
     Column(
+        "delivery_date",
+        Date,
+        primary_key=True,  # required for partitioning in postgresql
+        index=True,
+        comment="The official date the physical transfer of the commodity was completed and ownership typically transfers.",
+    ),
+    Column(
+        "actual_arrival",
+        Date,
+        nullable=False,
+        index=True,
+        comment="Recorded date when the shipment physically arrived at its destination (ATA).",
+    ),
+    Column(
+        "trade_date",
+        Date,
+        nullable=False,
+        index=True,
+        comment="The official execution date when the trade agreement was legally finalized.",
+    ),
+    Column(
         "created_at",
         DateTime(timezone=True),
         server_default=func.now(),  # pylint: disable=not-callable
         nullable=False,
         comment="Timestamp of when the delivery record was initially created in the system.",
     ),
+    ForeignKeyConstraint(
+        ["trade_id", "trade_date"],
+        ["oltp.trades.id", "oltp.trades.trade_date"],
+        ondelete="RESTRICT",
+    ),
+    ForeignKeyConstraint(
+        ["shipment_id", "actual_arrival"],
+        ["oltp.shipments.id", "oltp.shipments.actual_arrival"],
+        ondelete="RESTRICT",
+    ),
+    postgresql_partition_by="RANGE (delivery_date)",
     schema="oltp",
 )
