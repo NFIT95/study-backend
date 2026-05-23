@@ -1,7 +1,7 @@
 """Module to store database parties models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, Float, Integer, String, Table, func
+from sqlalchemy import Column, DateTime, Integer, Numeric, String, Table, func
 
 from study_backend.models import metadata
 
@@ -67,7 +67,7 @@ locations_table = Table(
     ),
     Column(
         "capacity",
-        Float,
+        Numeric(15, 4),
         comment="Total storage or holding capacity at the location. The implied unit typically depends on the primary commodity stored (e.g., barrels for liquids, metric tons for dry bulk).",
     ),
     Column(

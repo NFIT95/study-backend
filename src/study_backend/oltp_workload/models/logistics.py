@@ -1,7 +1,7 @@
 """Module to store database logistics models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Table, func
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, Table, func
 from sqlalchemy.dialects.postgresql import JSONB
 
 from study_backend.models import metadata
@@ -102,7 +102,7 @@ transport_assets_table = Table(
     ),
     Column(
         "capacity",
-        Float,
+        Numeric(15, 4),
         comment="Maximum load capacity of the asset. The implied unit typically depends on the mode (e.g., metric tons, cubic meters).",
     ),
     Column(
