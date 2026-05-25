@@ -39,39 +39,6 @@ transport_modes_table = Table(
     schema="oltp",
 )
 
-carriers_table = Table(
-    "carriers",
-    metadata,
-    Column("id", Integer, primary_key=True, comment="Unique internal identifier for the carrier."),
-    Column(
-        "name",
-        String(255),
-        unique=True,
-        nullable=False,
-        comment="Official legal name of the carrier company (e.g., Maersk, BNSF Railway).",
-    ),
-    Column(
-        "contact_info",
-        String(500),
-        comment="Primary contact details for the carrier's operations or dispatch (e.g., phone, email, or address).",
-    ),
-    Column(
-        "created_at",
-        DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
-        nullable=False,
-        comment="Timestamp of when the carrier was first added to the system.",
-    ),
-    Column(
-        "updated_at",
-        DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
-        nullable=True,
-        comment="Timestamp of the most recent modification to this record.",
-    ),
-    schema="oltp",
-)
-
 transport_assets_table = Table(
     "transport_assets",
     metadata,
@@ -117,6 +84,39 @@ transport_assets_table = Table(
         server_default=func.now(),  # pylint: disable=not-callable
         nullable=False,
         comment="Timestamp of when the transport asset was first added to the system.",
+    ),
+    Column(
+        "updated_at",
+        DateTime(timezone=True),
+        onupdate=func.now(),  # pylint: disable=not-callable
+        nullable=True,
+        comment="Timestamp of the most recent modification to this record.",
+    ),
+    schema="oltp",
+)
+
+carriers_table = Table(
+    "carriers",
+    metadata,
+    Column("id", Integer, primary_key=True, comment="Unique internal identifier for the carrier."),
+    Column(
+        "name",
+        String(255),
+        unique=True,
+        nullable=False,
+        comment="Official legal name of the carrier company (e.g., Maersk, BNSF Railway).",
+    ),
+    Column(
+        "contact_info",
+        String(500),
+        comment="Primary contact details for the carrier's operations or dispatch (e.g., phone, email, or address).",
+    ),
+    Column(
+        "created_at",
+        DateTime(timezone=True),
+        server_default=func.now(),  # pylint: disable=not-callable
+        nullable=False,
+        comment="Timestamp of when the carrier was first added to the system.",
     ),
     Column(
         "updated_at",
