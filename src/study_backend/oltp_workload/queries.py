@@ -99,3 +99,11 @@ class QueryService:
 
         records = await self.connection.execute(query)
         return records.mappings().all()
+
+    # async def get_product_enriched
+
+    # async def get_trade_enriched
+
+    # async def get_shipment_enriched
+
+    # async def get delivery_enriched
