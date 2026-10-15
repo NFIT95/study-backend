@@ -7,5 +7,3 @@ services:
     container_name: study_backend_dev_local
     stdin_open: true
     tty: true
-    volumes:
-      - .:/app

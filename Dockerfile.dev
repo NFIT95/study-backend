@@ -19,13 +19,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi-dev \
     pkg-config \
     git \
+    dos2unix \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir "poetry==$POETRY_VERSION"
 
 COPY pyproject.toml poetry.lock ./
 
-COPY .git ./
+COPY .git ./.git/
 
 RUN poetry check && \
     poetry install \
@@ -35,5 +36,11 @@ RUN poetry check && \
     --with dev
 
 COPY . .
+
+RUN find . -type f -not -path "./.git/*" -exec dos2unix -q {} +
+
+RUN git config core.fileMode false && git reset --hard HEAD
+
+RUN pre-commit uninstall && pre-commit install
 
 CMD ["bash"]
