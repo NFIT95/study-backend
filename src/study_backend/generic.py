@@ -1,4 +1,4 @@
-"""Module for generic database record routes!"""
+"""Module for generic database record API routes!"""
 
 import json
 from typing import Annotated, Any
