@@ -1,4 +1,4 @@
-"""Module to store global configs for all workloads!"""
+"""Module to store global configs for database workloads!"""
 
 SQL_ALCHEMY_NAMING_CONVENTIONS: dict[str, str] = {
     "ix": "ix_%(table_name)s_%(column_0_name)s",

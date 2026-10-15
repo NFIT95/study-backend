@@ -1,4 +1,4 @@
-"""Module to store core models for all workloads!"""
+"""Module to store core models for database workloads!"""
 
 from sqlalchemy import MetaData
 

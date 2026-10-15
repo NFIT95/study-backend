@@ -7,7 +7,7 @@ from sqlalchemy import Column, MetaData, Table, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.oltp_workload.utils import QueryMetadataInputsChecker
+from study_backend.database.utils import QueryMetadataInputsChecker
 
 
 class QueryService:
