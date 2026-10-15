@@ -3,23 +3,25 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends
+from fastapi import Depends, FastAPI
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.database.engine import DbEngine
 from study_backend.database.queries import QueryService
 from study_backend.models import metadata
 
+db_engine = DbEngine()
+
 
 @asynccontextmanager
-async def lifespan(db_engine: DbEngine):
+async def lifespan(app: FastAPI):  # noqa: ARG001
     """Manages the startup and shutdown lifecycle of the FastAPI app."""
     db_engine.initialize_db_async_engine()
     yield
     await db_engine.shut_db_async_engine_down()
 
 
-async def get_db_connection(db_engine: DbEngine) -> AsyncGenerator[AsyncConnection]:
+async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
     """Yields a database connection for the lifetime of a single request."""
     if db_engine.async_db_engine is None:
         error_msg: str = "Database engine is not initialized"
