@@ -1,7 +1,8 @@
 """Module to store async queries for database workloads!"""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from typing import Any
 
 from sqlalchemy import Column, MetaData, Table, select
 from sqlalchemy.engine import RowMapping
@@ -46,6 +47,29 @@ class QueryService:
         query = select(*cols_to_select)
         all_records = await self.connection.execute(query)
         return all_records.mappings().all()
+
+    async def get_all_records_from_one_table_stream(
+        self, table_name: str, select_cols: list[str]
+    ) -> AsyncGenerator[dict[str, Any]]:
+        """Get all records from one table as a stream of records!
+
+        Args:
+            table_name (str): table to select from the db.
+            select_cols (list[str]): list of cols to select from the table.
+
+        Yields:
+            row (dict[str, Any]): a single record as a dictionary.
+        """
+        query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
+            self.metadata, [table_name], [select_cols]
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+        table: Table = self.metadata.tables[table_name]
+        cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols]
+        query = select(*cols_to_select)
+        all_records = await self.connection.stream(query)
+        async for row in all_records.mappings():
+            yield dict(row)
 
     async def get_transport_asset_enriched(
         self,
