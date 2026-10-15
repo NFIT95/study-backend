@@ -2,7 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from study_backend.database.configs import DATABASE_URL
+from study_backend.configs import settings
 
 
 class DbEngine:
@@ -11,11 +11,11 @@ class DbEngine:
 
     def initialize_db_async_engine(self):
         """Initialize db async engine!"""
-        if not DATABASE_URL:
+        if not settings.database_url:
             msg_error: str = "DATABASE_URL environment variable is missing!"
             raise ValueError(msg_error)
         async_db_engine: AsyncEngine = create_async_engine(
-            DATABASE_URL,
+            settings.database_url,
             echo=True,  # for local dev only
         )
         self.async_db_engine = async_db_engine
