@@ -1,4 +1,4 @@
-"""Module to store async queries for oltp workloads!"""
+"""Module to store async queries for database workloads!"""
 
 import logging
 from collections.abc import Sequence
@@ -26,27 +26,23 @@ class QueryService:
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     async def get_all_records_from_one_table(
-        self, table_names: list[str], select_cols: list[list[str]]
+        self, table_name: str, select_cols: list[str]
     ) -> Sequence[RowMapping]:
         """Get all records from one table!
 
         Args:
-            table_names (list[str]) table to select from the db. A single table name MUST be passed.
-            select_cols (list[list[str]]): lists of cols to select from the table. A single set of columns
-                MUST be passed.
+            table_name (str) table to select from the db.
+            select_cols (list[str]): lists of cols to select from the table.
 
         Returns:
             all_records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
         """
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
-            self.metadata, table_names, select_cols
+            self.metadata, [table_name], [select_cols]
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
-
-        table: Table = self.metadata.tables[table_names[0]]
-
-        cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols[0]]
-
+        table: Table = self.metadata.tables[table_name]
+        cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols]
         query = select(*cols_to_select)
         all_records = await self.connection.execute(query)
         return all_records.mappings().all()
@@ -60,7 +56,7 @@ class QueryService:
         """Get relevant records from transport asset joined to transport mode!
 
         Args:
-            select_cols (list[list[str]]): lists of cols to select from the table.
+            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
             registration_number_filter_values (list[str]): values of registration_number to filter for.
             created_at_filter_values (list[str]): values of created_at to filter for.
 
@@ -68,12 +64,11 @@ class QueryService:
             records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
         """
         cols_to_select: list[Column] = []
-
+        table_names: list[str] = ["transport_modes", "transport_assets"]
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
-            self.metadata, ["transport_modes", "transport_assets"], select_cols
+            self.metadata, table_names, select_cols
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
-
         transport_modes_table: Table = self.metadata.tables["transport_modes"]
         transport_assets_table: Table = self.metadata.tables["transport_assets"]
 
@@ -86,7 +81,6 @@ class QueryService:
             transport_modes_table,
             transport_assets_table.c.transport_mode_id == transport_modes_table.c.id,
         )
-
         query = select(*cols_to_select).select_from(asset_mode_join)
 
         if registration_number_filter_values:
@@ -100,10 +94,160 @@ class QueryService:
         records = await self.connection.execute(query)
         return records.mappings().all()
 
-    # async def get_product_enriched
+    async def get_trades_enriched(
+        self,
+        select_cols: list[list[str]],
+        direction_filter_values: list[str] | None = None,
+        counterparty_id_filter_values: list[int] | None = None,
+    ) -> Sequence[RowMapping]:
+        """Get relevant records from trades joined to products and counterparties!
 
-    # async def get_trade_enriched
+        Args:
+            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
+            direction_filter_values (list[str]): values of trade direction to filter for.
+            counterparty_id_filter_values (list[int]): values of counterparty_id to filter for.
 
-    # async def get_shipment_enriched
+        Returns:
+            records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
+        """
+        cols_to_select: list[Column] = []
+        table_names: list[str] = ["trades", "products", "counterparties"]
+        query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
+            self.metadata, table_names, select_cols
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+        trades_table: Table = self.metadata.tables["trades"]
+        products_table: Table = self.metadata.tables["products"]
+        counterparties_table: Table = self.metadata.tables["counterparties"]
 
-    # async def get delivery_enriched
+        for table, list_of_select_cols in zip(
+            [trades_table, products_table, counterparties_table], select_cols
+        ):
+            cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+
+        trade_joins = trades_table.join(
+            products_table,
+            trades_table.c.product_id == products_table.c.id,
+        ).join(
+            counterparties_table,
+            trades_table.c.counterparty_id == counterparties_table.c.id,
+        )
+
+        query = select(*cols_to_select).select_from(trade_joins)
+
+        if direction_filter_values:
+            query = query.where(trades_table.c.direction.in_(direction_filter_values))
+
+        if counterparty_id_filter_values:
+            query = query.where(trades_table.c.counterparty_id.in_(counterparty_id_filter_values))
+
+        records = await self.connection.execute(query)
+        return records.mappings().all()
+
+    async def get_deliveries_enriched(  # pylint: disable=too-many-locals
+        self,
+        select_cols: list[list[str]],
+        status_filter_values: list[str] | None = None,
+        delivery_date_filter_values: list[str] | None = None,
+    ) -> Sequence[RowMapping]:
+        """Get relevant records from deliveries joined to trades, locations, and shipments!
+
+        Args:
+            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
+            status_filter_values (list[str]): values of delivery status to filter for.
+            delivery_date_filter_values (list[str]): values of delivery dates to filter for.
+
+        Returns:
+            records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
+        """
+        cols_to_select: list[Column] = []
+        table_names = ["deliveries", "trades", "locations", "shipments"]
+        query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
+            self.metadata, table_names, select_cols
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+        deliveries_table: Table = self.metadata.tables["deliveries"]
+        trades_table: Table = self.metadata.tables["trades"]
+        locations_table: Table = self.metadata.tables["locations"]
+        shipments_table: Table = self.metadata.tables["shipments"]
+
+        for table, list_of_select_cols in zip(
+            [deliveries_table, trades_table, locations_table, shipments_table], select_cols
+        ):
+            cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+
+        delivery_joins = (
+            deliveries_table.join(
+                trades_table,
+                deliveries_table.c.trade_id == trades_table.c.id,
+            )
+            .join(
+                locations_table,
+                deliveries_table.c.location_id == locations_table.c.id,
+            )
+            .join(
+                shipments_table,
+                deliveries_table.c.shipment_id == shipments_table.c.id,
+            )
+        )
+
+        query = select(*cols_to_select).select_from(delivery_joins)
+
+        if status_filter_values:
+            query = query.where(deliveries_table.c.status.in_(status_filter_values))
+
+        if delivery_date_filter_values:
+            query = query.where(deliveries_table.c.delivery_date.in_(delivery_date_filter_values))
+
+        records = await self.connection.execute(query)
+        return records.mappings().all()
+
+    async def get_product_enriched(
+        self,
+        select_cols: list[list[str]],
+        ticker_filter_values: list[str] | None = None,
+        grade_code_filter_values: list[str] | None = None,
+    ) -> Sequence[RowMapping]:
+        """Get relevant records from products joined to commodities and unit_of_measures!
+
+        Args:
+            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
+            ticker_filter_values (list[str] | None): values of ticker to filter for.
+            grade_code_filter_values (list[str] | None): values of grade_code to filter for.
+
+        Returns:
+            records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
+        """
+        cols_to_select: list[Column] = []
+        table_names: list[str] = ["products", "commodities", "unit_of_measures"]
+        query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
+            self.metadata, table_names, select_cols
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+        products_table: Table = self.metadata.tables["products"]
+        commodities_table: Table = self.metadata.tables["commodities"]
+        uom_table: Table = self.metadata.tables["unit_of_measures"]
+
+        for table, list_of_select_cols in zip(
+            [products_table, commodities_table, uom_table], select_cols
+        ):
+            cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+
+        product_joins = products_table.join(
+            commodities_table,
+            products_table.c.commodity_id == commodities_table.c.id,
+        ).join(
+            uom_table,
+            products_table.c.default_unit_id == uom_table.c.id,
+        )
+
+        query = select(*cols_to_select).select_from(product_joins)
+
+        if ticker_filter_values:
+            query = query.where(products_table.c.ticker.in_(ticker_filter_values))
+
+        if grade_code_filter_values:
+            query = query.where(products_table.c.grade_code.in_(grade_code_filter_values))
+
+        records = await self.connection.execute(query)
+        return records.mappings().all()
