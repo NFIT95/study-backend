@@ -1,13 +1,33 @@
 """Module to store Pydantic models for API endpoints!"""
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+ValidColumnName = Annotated[
+    str,
+    StringConstraints(
+        min_length=1,
+        max_length=63,
+        pattern=r"^[a-z_][a-z0-9_]*$",
+    ),
+]
 
 
 class InputSingleTableQuery(BaseModel):
     """Payload for get_all_records_from_one_table"""
 
-    table_name: str
-    select_cols: list[str] = Field(..., description="List of columns to select from the table.")
+    select_cols: list[ValidColumnName] = Field(
+        ..., min_length=1, max_length=63, description="List of columns to select from the table."
+    )
+
+    @field_validator("select_cols")
+    @classmethod
+    def prevent_duplicates(cls, values: list[str]) -> list[str]:
+        if len(values) != len(set(values)):
+            error_msg: str = "Duplicate column names are not allowed in the request."
+            raise ValueError(error_msg)
+        return values
 
 
 class InputTransportAssetEnriched(BaseModel):
