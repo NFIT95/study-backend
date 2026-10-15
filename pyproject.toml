@@ -14,7 +14,8 @@ dependencies = [
     "asyncpg==0.31",
     "uvicorn==0.34.0",
     "starlette (==1.0.1)",
-    "pydantic-settings (>=2.16.0,<3.0.0)"
+    "pydantic-settings (>=2.16.0,<3.0.0)",
+    "orjson (>=3.13.0,<4.0.0)"
 ]
 
 [tool.poetry.group.dev.dependencies]
@@ -91,6 +92,7 @@ reportUnusedVariable = false
 [tool.pylint.main]
 jobs = 0
 py-version = "3.13"
+extension-pkg-whitelist = ["orjson"]
 
 [tool.pylint.classes]
 defining-attr-methods = ["__init__"]
