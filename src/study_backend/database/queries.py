@@ -66,13 +66,14 @@ class QueryService:
         return all_records.mappings().all()
 
     async def get_all_records_from_one_table_stream(
-        self, table_name: str, select_cols: list[str]
+        self, table_name: str, select_cols: list[str], cursor: datetime | None = None
     ) -> AsyncGenerator[dict[str, Any]]:
         """Get all records from one table as a stream of records!
 
         Args:
             table_name (str): table to select from the db.
             select_cols (list[str]): list of cols to select from the table.
+            cursor (datetime | None): timestamp value to resume the stream from a specific point.
 
         Yields:
             row (dict[str, Any]): a single record as a dictionary.
@@ -84,6 +85,11 @@ class QueryService:
         table: Table = self.metadata.tables[table_name]
         cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols]
         query = select(*cols_to_select)
+
+        if cursor is not None:
+            query = query.where(table.c.created_at > cursor)
+
+        query = query.order_by(table.c.created_at.asc())
         all_records = await self.connection.stream(query)
         async for row in all_records.mappings():
             yield dict(row)

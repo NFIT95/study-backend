@@ -1,5 +1,6 @@
 """Module for generic database record API routes!"""
 
+from datetime import datetime
 from typing import Annotated, Any
 
 import orjson
@@ -10,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from study_backend.database.queries import QueryService
 from study_backend.dependencies import get_query_service, limiter
 from study_backend.schemas import CursorPaginationParams, InputSingleTableQuery
+from study_backend.utils import get_query_cursor_from_header
 
 router = APIRouter(tags=["Generic Records v1"])
 
@@ -122,7 +124,7 @@ async def get_single_table_records(
 )
 @limiter.limit("60/minute")
 async def get_single_table_records_stream(
-    request: Request,  # noqa: ARG001
+    request: Request,
     table_name: Annotated[
         str,
         Path(
@@ -142,6 +144,7 @@ async def get_single_table_records_stream(
         QueryService,
         Depends(get_query_service),
     ],
+    cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
 ) -> StreamingResponse:
     """Stream specific columns from a single table dynamically using SSE.
 
@@ -153,8 +156,15 @@ async def get_single_table_records_stream(
             async for row in service.get_all_records_from_one_table_stream(
                 table_name=table_name,
                 select_cols=db_request.select_cols,
+                cursor=cursor_dt,
             ):
+                if await request.is_disconnected():
+                    service.logger.info(f"Client disconnected. Halting stream for {table_name}.")
+                    break
+
+                row_cursor = row["created_at"].isoformat().encode("utf-8")
                 json_bytes = orjson.dumps(row)
+                yield b"id: " + row_cursor + b"\n"
                 yield b"data: " + json_bytes + b"\n\n"
 
         except KeyError as e:
