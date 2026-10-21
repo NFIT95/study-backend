@@ -3,7 +3,7 @@
 
 from sqlalchemy import Column, DateTime, Integer, Numeric, String, Table, func
 
-from study_backend.models import metadata
+from study_backend.configs import metadata
 
 counterparties_table = Table(
     "counterparties",
