@@ -143,7 +143,9 @@ async def get_single_table_records_stream(
         QueryService,
         Depends(get_query_service),
     ],
-    cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
+    cursor_dt: Annotated[
+        datetime | None, Depends(get_query_cursor_from_header)
+    ],  # cursor pagination on stream
 ) -> StreamingResponse:
     """Stream specific columns from a single table dynamically using SSE.
 
