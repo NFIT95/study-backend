@@ -1,0 +1,24 @@
+"""Module to store a REST API middleware!"""
+
+import uuid
+
+from fastapi import Request
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from study_backend.logger import request_id_context
+
+
+class CorrelationIdMiddleware(BaseHTTPMiddleware):  # pylint: disable=too-few-public-methods
+    """Injects a unique UUID into the request context for logging."""
+
+    async def dispatch(self, request: Request, call_next):
+        correlation_id: str = str(uuid.uuid4())
+        token = request_id_context.set(correlation_id)  # isolate id for a given async task
+
+        try:
+            response = await call_next(request)  # pass reuqest downstream (routers, db, etc)
+            response.headers["X-Correlation-ID"] = correlation_id
+            return response
+
+        finally:
+            request_id_context.reset(token)
