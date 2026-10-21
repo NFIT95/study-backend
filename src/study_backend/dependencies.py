@@ -2,8 +2,10 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import datetime
+from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -39,3 +41,21 @@ async def get_query_service(
 ) -> QueryService:
     """Injects the active connection and global metadata into the QueryService."""
     return QueryService(connection=connection, metadata=metadata)
+
+
+def get_query_cursor_from_header(
+    last_event_id: Annotated[
+        str | None, Header(description="Used automatically by clients for SSE resumption")
+    ] = None,
+) -> datetime | None:
+    """Parse the cursor header into a datetime object for the database query!"""
+    if not last_event_id:
+        return None
+
+    try:
+        return datetime.fromisoformat(last_event_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid Last-Event-ID format. Expected ISO 8601 timestamp.",
+        ) from e

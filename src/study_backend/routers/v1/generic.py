@@ -9,9 +9,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.database.queries import QueryService
-from study_backend.dependencies import get_query_service, limiter
+from study_backend.dependencies import get_query_cursor_from_header, get_query_service, limiter
 from study_backend.schemas import CursorPaginationParams, InputSingleTableQuery
-from study_backend.utils import get_query_cursor_from_header
 
 router = APIRouter(tags=["Generic Records v1"])
 
