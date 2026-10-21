@@ -25,4 +25,21 @@ class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".", env_file_encoding="utf-8", extra="ignore")
 
 
+class AuthSettings(BaseSettings):
+    """REST API Auth settings managed by Pydantic."""
+
+    jwt_secret_key: str = Field(
+        default="strange_key",
+        description="The REST API endpoints JWT secrey key.",
+        alias="JWT_SECRET_KEY",
+    )
+
+    jwt_algorithm: str = Field(
+        default="HS256",
+        description="The JWT encrypting algorithm.",
+        alias="JWT_ALGORITHM",
+    )
+
+
 settings = DatabaseSettings()
+auth_settings = AuthSettings()
