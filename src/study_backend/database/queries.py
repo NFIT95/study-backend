@@ -10,6 +10,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.database.utils import QueryMetadataInputsChecker
+from study_backend.policies import db_retry_policy
 
 
 class QueryService:
@@ -27,6 +28,7 @@ class QueryService:
         self.metadata: MetaData = metadata
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
+    @db_retry_policy
     async def get_all_records_from_one_table(
         self,
         table_name: str,
