@@ -4,12 +4,12 @@ import json
 from typing import Annotated, Any
 
 import orjson
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.database.queries import QueryService
-from study_backend.dependencies import get_query_service
+from study_backend.dependencies import get_query_service, limiter
 from study_backend.schemas import InputSingleTableQuery
 
 router = APIRouter(tags=["Generic Records v1"])
@@ -33,7 +33,9 @@ router = APIRouter(tags=["Generic Records v1"])
         },
     },
 )
+@limiter.limit("60/minute")
 async def get_single_table_records(
+    request: Request,  # noqa: ARG001
     table_name: Annotated[
         str,
         Path(
@@ -45,7 +47,7 @@ async def get_single_table_records(
             examples=["products", "transport_assets"],
         ),
     ],
-    request: Annotated[
+    db_request: Annotated[
         InputSingleTableQuery,
         Depends(),
     ],
@@ -61,7 +63,7 @@ async def get_single_table_records(
     try:
         records = await service.get_all_records_from_one_table(
             table_name=table_name,
-            select_cols=request.select_cols,
+            select_cols=db_request.select_cols,
         )
         return {"data": records}
 
@@ -103,7 +105,9 @@ async def get_single_table_records(
         },
     },
 )
+@limiter.limit("60/minute")
 async def get_single_table_records_stream(
+    request: Request,  # noqa: ARG001
     table_name: Annotated[
         str,
         Path(
@@ -115,7 +119,7 @@ async def get_single_table_records_stream(
             examples=["products", "transport_assets"],
         ),
     ],
-    request: Annotated[
+    db_request: Annotated[
         InputSingleTableQuery,
         Depends(),
     ],
@@ -133,7 +137,7 @@ async def get_single_table_records_stream(
         try:
             async for row in service.get_all_records_from_one_table_stream(
                 table_name=table_name,
-                select_cols=request.select_cols,
+                select_cols=db_request.select_cols,
             ):
                 json_bytes = orjson.dumps(row)
                 yield b"data: " + json_bytes + b"\n\n"

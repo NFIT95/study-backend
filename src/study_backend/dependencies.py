@@ -4,6 +4,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.database.engine import DbEngine
@@ -11,6 +13,7 @@ from study_backend.database.queries import QueryService
 from study_backend.models import metadata
 
 db_engine = DbEngine()
+limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
