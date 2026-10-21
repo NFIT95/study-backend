@@ -1,6 +1,5 @@
 """Module for generic database record API routes!"""
 
-import json
 from typing import Annotated, Any
 
 import orjson
@@ -145,14 +144,19 @@ async def get_single_table_records_stream(
         except KeyError as e:
             error_msg: str = f"Resource not found: '{e.args[0]}' is not a valid table or column."
             service.logger.error(error_msg)
-            yield f"event: error\ndata: {json.dumps({'status': 404, 'detail': error_msg})}\n\n"
+            error_payload = orjson.dumps({"status": 404, "detail": error_msg})
+            yield b"event: error\ndata: " + error_payload + b"\n\n"
 
         except ValueError as e:
             service.logger.error(str(e))
-            yield f"event: error\ndata: {json.dumps({'status': 400, 'detail': str(e)})}\n\n"
+            error_payload = orjson.dumps({"status": 400, "detail": str(e)})
+            yield b"event: error\ndata: " + error_payload + b"\n\n"
 
         except SQLAlchemyError as e:
             service.logger.error(f"Database stream failed: {e}")
-            yield f"event: error\ndata: {json.dumps({'status': 500, 'detail': 'An internal database error occurred.'})}\n\n"
+            error_payload = orjson.dumps(
+                {"status": 500, "detail": "An internal database error occurred."}
+            )
+            yield b"event: error\ndata: " + error_payload + b"\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
