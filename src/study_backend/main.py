@@ -1,8 +1,19 @@
 """Main entrypoint for REST API!"""
 
 from fastapi import FastAPI
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 
+from study_backend.routers.v1.generic import router as generic_router_v1
+
+limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="Study Backend API", version="0.1.0")
+app.include_router(generic_router_v1, prefix="/v1")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # pyright: ignore[reportArgumentType]
+app.add_middleware(SlowAPIMiddleware)
 
 
 @app.get("/")

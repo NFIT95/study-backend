@@ -12,7 +12,7 @@ from study_backend.database.queries import QueryService
 from study_backend.dependencies import get_query_service
 from study_backend.schemas import InputSingleTableQuery
 
-router = APIRouter(tags=["Generic Records"])
+router = APIRouter(tags=["Generic Records v1"])
 
 
 @router.get(
