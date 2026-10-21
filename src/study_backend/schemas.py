@@ -1,5 +1,6 @@
 """Module to store Pydantic models for API endpoints!"""
 
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
@@ -87,4 +88,12 @@ class InputProductEnriched(BaseModel):
     )
     grade_code_filter_values: list[str] | None = Field(
         default=None, description="Values of product grade_code to filter for."
+    )
+
+
+class CursorPaginationParams(BaseModel):
+    limit: int = Field(default=100, ge=1, le=1000)
+    cursor: datetime | None = Field(
+        default=None,
+        description="A record timestamp (ISO 8601 format). Leave empty for the first page.",
     )
