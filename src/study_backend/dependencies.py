@@ -13,7 +13,7 @@ from study_backend.database.queries import QueryService
 from study_backend.models import metadata
 
 db_engine = DbEngine()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_remote_address, default_limits=["1000/day", "100/minute"])
 
 
 @asynccontextmanager
