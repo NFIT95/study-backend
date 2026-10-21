@@ -40,6 +40,7 @@ class QueryMetadataInputsChecker:
                 error_msg: str = (
                     f"Table '{table_name}' not found. Available tables are {available_tables}"
                 )
+                self.logger.error(error_msg)
                 raise ValueError(error_msg)
 
     def check_if_select_cols_are_in_table(self) -> None:
@@ -50,6 +51,7 @@ class QueryMetadataInputsChecker:
         """
         if len(self.table_names) != len(self.select_cols):
             error_msg: str = "table_names and select_cols MUST have the same length!"
+            self.logger.error(error_msg)
             raise ValueError(error_msg)
 
         for table_name, select_cols_list in zip(self.table_names, self.select_cols):
@@ -63,6 +65,7 @@ class QueryMetadataInputsChecker:
                 error_msg: str = (
                     f"Invalid columns requested for table '{table_name}': {', '.join(invalid_cols)}"
                 )
+                self.logger.error(error_msg)
                 raise ValueError(error_msg)
 
     def check_query_metadata_inputs(self) -> None:

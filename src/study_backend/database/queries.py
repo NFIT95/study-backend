@@ -63,6 +63,7 @@ class QueryService:
         query = query.order_by(table.c.created_at.asc()).limit(limit)
 
         all_records = await self.connection.execute(query)
+        self.logger.info("SUCCESS: retrieved data from %s", table_name)
         return all_records.mappings().all()
 
     async def get_all_records_from_one_table_stream(
@@ -93,6 +94,8 @@ class QueryService:
         all_records = await self.connection.stream(query)
         async for row in all_records.mappings():
             yield dict(row)
+
+        self.logger.info("SUCCESS: retrieved data from %s", table_name)
 
     @db_retry_policy
     async def get_transport_asset_enriched(
@@ -140,6 +143,7 @@ class QueryService:
             query = query.where(transport_assets_table.c.created_at.in_(created_at_filter_values))
 
         records = await self.connection.execute(query)
+        self.logger.info("SUCCESS: retrieved transport asset enriched data")
         return records.mappings().all()
 
     @db_retry_policy
@@ -191,6 +195,7 @@ class QueryService:
             query = query.where(trades_table.c.counterparty_id.in_(counterparty_id_filter_values))
 
         records = await self.connection.execute(query)
+        self.logger.info("SUCCESS: retrieved trades enriched data")
         return records.mappings().all()
 
     @db_retry_policy
@@ -250,6 +255,7 @@ class QueryService:
             query = query.where(deliveries_table.c.delivery_date.in_(delivery_date_filter_values))
 
         records = await self.connection.execute(query)
+        self.logger.info("SUCCESS: retrieved deliveries enriched data")
         return records.mappings().all()
 
     @db_retry_policy
@@ -301,4 +307,5 @@ class QueryService:
             query = query.where(products_table.c.grade_code.in_(grade_code_filter_values))
 
         records = await self.connection.execute(query)
+        self.logger.info("SUCCESS: retrieved product enriched data")
         return records.mappings().all()

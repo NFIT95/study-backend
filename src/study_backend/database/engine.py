@@ -17,7 +17,7 @@ class DbEngine:
         self.logger.info("Initializing async database engine...")
         if not settings.database_url:
             msg_error: str = "DATABASE_URL environment variable is missing!"
-            self.logger.critical(msg_error)
+            self.logger.error(msg_error)
             raise ValueError(msg_error)
         async_db_engine: AsyncEngine = create_async_engine(
             settings.database_url,
