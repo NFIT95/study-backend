@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import AsyncGenerator, Sequence
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Column, MetaData, Table, select
@@ -27,13 +28,19 @@ class QueryService:
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     async def get_all_records_from_one_table(
-        self, table_name: str, select_cols: list[str]
+        self,
+        table_name: str,
+        select_cols: list[str],
+        limit: int = 1000,
+        cursor: datetime | None = None,
     ) -> Sequence[RowMapping]:
         """Get all records from one table!
 
         Args:
             table_name (str) table to select from the db.
             select_cols (list[str]): lists of cols to select from the table.
+            limit (int): max number of records to be returned.
+            cursor (datetime | None): timestamp value to filter a db table timestamp column.
 
         Returns:
             all_records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
@@ -45,6 +52,14 @@ class QueryService:
         table: Table = self.metadata.tables[table_name]
         cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols]
         query = select(*cols_to_select)
+
+        if cursor is not None:
+            query = query.where(
+                table.c.created_at > cursor
+            )  # assumed that every table has a created_at column
+
+        query = query.order_by(table.c.created_at.asc()).limit(limit)
+
         all_records = await self.connection.execute(query)
         return all_records.mappings().all()
 
