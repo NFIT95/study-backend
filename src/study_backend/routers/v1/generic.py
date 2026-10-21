@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.database.queries import QueryService
 from study_backend.dependencies import get_query_service, limiter
-from study_backend.schemas import InputSingleTableQuery
+from study_backend.schemas import CursorPaginationParams, InputSingleTableQuery
 
 router = APIRouter(tags=["Generic Records v1"])
 
@@ -50,6 +50,7 @@ async def get_single_table_records(
         InputSingleTableQuery,
         Depends(),
     ],
+    pagination: Annotated[CursorPaginationParams, Depends()],
     service: Annotated[
         QueryService,
         Depends(get_query_service),
@@ -60,11 +61,26 @@ async def get_single_table_records(
     Example: GET /records/products?select_cols=id&select_cols=name
     """
     try:
+        if "created_at" not in db_request.select_cols:
+            db_request.select_cols.append("created_at")
+
         records = await service.get_all_records_from_one_table(
             table_name=table_name,
             select_cols=db_request.select_cols,
+            limit=pagination.limit,
+            cursor=pagination.cursor,
         )
-        return {"data": records}
+
+        next_cursor = records[-1]["created_at"] if len(records) > 0 else None
+
+        return {
+            "data": records,
+            "metadata": {
+                "limit": pagination.limit,
+                "next_cursor": next_cursor.isoformat() if next_cursor else None,
+                "has_more": len(records) == pagination.limit,
+            },
+        }
 
     except KeyError as e:
         error_msg: str = f"Resource not found: '{e.args[0]}' is not a valid table or column."
