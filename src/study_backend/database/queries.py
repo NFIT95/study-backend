@@ -88,6 +88,7 @@ class QueryService:
         async for row in all_records.mappings():
             yield dict(row)
 
+    @db_retry_policy
     async def get_transport_asset_enriched(
         self,
         select_cols: list[list[str]],
@@ -135,6 +136,7 @@ class QueryService:
         records = await self.connection.execute(query)
         return records.mappings().all()
 
+    @db_retry_policy
     async def get_trades_enriched(
         self,
         select_cols: list[list[str]],
@@ -185,6 +187,7 @@ class QueryService:
         records = await self.connection.execute(query)
         return records.mappings().all()
 
+    @db_retry_policy
     async def get_deliveries_enriched(  # pylint: disable=too-many-locals
         self,
         select_cols: list[list[str]],
@@ -243,6 +246,7 @@ class QueryService:
         records = await self.connection.execute(query)
         return records.mappings().all()
 
+    @db_retry_policy
     async def get_product_enriched(
         self,
         select_cols: list[list[str]],
