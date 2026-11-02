@@ -7,13 +7,13 @@ import asyncio
 import logging
 from logging.config import fileConfig
 
-import study_backend.database.models.auth_models  # noqa: F401
-import study_backend.database.models.logistics_models  # noqa: F401
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from study_backend.config import settings
 from study_backend.database.database import metadata
 
+import study_backend.database.auth_models  # noqa: F401
+import study_backend.database.models  # noqa: F401
 from alembic import context
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
