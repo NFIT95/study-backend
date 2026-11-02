@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -18,8 +19,10 @@ db_engine = DbEngine()
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/day", "100/minute"],
-    storage_uri=settings.redis_url,
+    storage_uri=settings.redis_rate_limit_url,
 )
+
+redis_cache = redis.from_url(settings.redis_cache_url, encoding="utf-8", decode_responses=True)
 
 
 @asynccontextmanager
