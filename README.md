@@ -103,6 +103,16 @@ erDiagram
         datetime created_at
     }
 
+    %% 5. SYSTEM & SECURITY DATA
+    USER {
+        int id PK
+        string username
+        string hashed_password
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+
     %% RELATIONSHIPS
     
     %% Product Hierarchy
