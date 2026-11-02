@@ -21,6 +21,10 @@ class DbEngine:
             raise ValueError(msg_error)
         async_db_engine: AsyncEngine = create_async_engine(
             settings.database_url,
+            pool_size=20,  # number of connections to keep open
+            max_overflow=10,  # number of extra connections allowed during spikes
+            pool_timeout=30,  # timeout for a connection
+            pool_pre_ping=True,  # check if connection is alive
             echo=True,  # for local dev only
         )
         self.async_db_engine = async_db_engine
