@@ -42,26 +42,18 @@ async def get_single_table_records(
             title="Database Table Name",
             description="The exact name of the database table to query.",
             min_length=2,
-            max_length=63,  # postgresql identifier length limit
+            max_length=63,
             pattern=r"^[a-z_][a-z0-9_]*$",
             examples=["products", "transport_assets"],
         ),
     ],
-    db_request: Annotated[
-        InputSingleTableQuery,
-        Depends(),
-    ],
+    db_request: Annotated[InputSingleTableQuery, Depends()],
     pagination: Annotated[CursorPaginationParams, Depends()],
-    service: Annotated[
-        QueryService,
-        Depends(get_query_service),
-    ],
+    service: Annotated[QueryService, Depends(get_query_service)],
 ) -> dict[str, Any]:
-    """Fetch specific columns from a single table dynamically.
-
-    Example: GET /records/products?select_cols=id&select_cols=name
-    """
+    """Fetch specific columns from a single table dynamically."""
     try:
+        # Ensure created_at is queried so we can use it as a cursor
         if "created_at" not in db_request.select_cols:
             db_request.select_cols.append("created_at")
 
@@ -72,13 +64,19 @@ async def get_single_table_records(
             cursor=pagination.cursor,
         )
 
-        next_cursor = records[-1]["created_at"] if len(records) > 0 else None
+        cursor_key = f"{table_name}_created_at"
+        raw_next_cursor = records[-1][cursor_key] if len(records) > 0 else None
+
+        if raw_next_cursor and isinstance(raw_next_cursor, datetime):
+            formatted_cursor = raw_next_cursor.isoformat()
+        else:
+            formatted_cursor = raw_next_cursor  # It's already an ISO string (or None)
 
         return {
             "data": records,
             "metadata": {
                 "limit": pagination.limit,
-                "next_cursor": next_cursor.isoformat() if next_cursor else None,
+                "next_cursor": formatted_cursor,
                 "has_more": len(records) == pagination.limit,
             },
         }
@@ -93,9 +91,7 @@ async def get_single_table_records(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     except SQLAlchemyError as e:
-        log_msg: str = (
-            f"Database query failed: {e}"  # separate message to not leak database credentials
-        )
+        log_msg: str = f"Database query failed: {e}"
         service.logger.error(log_msg)
         error_msg: str = "An internal database error occurred."
         raise HTTPException(
@@ -124,33 +120,15 @@ async def get_single_table_records(
 @limiter.limit("60/minute")
 async def get_single_table_records_stream(
     request: Request,
-    table_name: Annotated[
-        str,
-        Path(
-            title="Database Table Name",
-            description="The exact name of the database table to stream.",
-            min_length=2,
-            max_length=63,
-            pattern=r"^[a-z_][a-z0-9_]*$",
-            examples=["products", "transport_assets"],
-        ),
-    ],
-    db_request: Annotated[
-        InputSingleTableQuery,
-        Depends(),
-    ],
-    service: Annotated[
-        QueryService,
-        Depends(get_query_service),
-    ],
-    cursor_dt: Annotated[
-        datetime | None, Depends(get_query_cursor_from_header)
-    ],  # cursor pagination on stream
+    table_name: Annotated[str, Path(...)],
+    db_request: Annotated[InputSingleTableQuery, Depends()],
+    service: Annotated[QueryService, Depends(get_query_service)],
+    cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
 ) -> StreamingResponse:
-    """Stream specific columns from a single table dynamically using SSE.
+    """Stream specific columns from a single table dynamically using SSE."""
 
-    Example: GET /records/products/stream?select_cols=id&select_cols=name
-    """
+    if "created_at" not in db_request.select_cols:
+        db_request.select_cols.append("created_at")
 
     async def event_generator():
         try:
@@ -163,9 +141,16 @@ async def get_single_table_records_stream(
                     service.logger.info(f"Client disconnected. Halting stream for {table_name}.")
                     break
 
-                row_cursor = row["created_at"].isoformat().encode("utf-8")
+                cursor_key = f"{table_name}_created_at"
+                raw_cursor = row[cursor_key]
+                formatted_cursor = (
+                    raw_cursor.isoformat() if isinstance(raw_cursor, datetime) else str(raw_cursor)
+                )
+
+                row_cursor_bytes = formatted_cursor.encode("utf-8")
                 json_bytes = orjson.dumps(row)
-                yield b"id: " + row_cursor + b"\n"
+
+                yield b"id: " + row_cursor_bytes + b"\n"
                 yield b"data: " + json_bytes + b"\n\n"
 
         except KeyError as e:
