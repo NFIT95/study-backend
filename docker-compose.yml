@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: study_backend_api
+    environment:
+      - PYTHONPATH=/app/src
     ports:
       - "8000:8000"
     volumes:
