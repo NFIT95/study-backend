@@ -6,10 +6,12 @@ from typing import Annotated, Any
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.configs import auth_settings
-from study_backend.database.queries import QueryService
-from study_backend.dependencies import get_query_service
+from study_backend.configs import auth_settings, metadata
+from study_backend.dependencies import get_db_connection, get_redis_client
+from study_backend.routers.v1.auth.queries import AuthQueryService
 from study_backend.routers.v1.auth.schemas import TokenData
 
 module_logger: logging.Logger = logging.getLogger(__name__)
@@ -51,27 +53,38 @@ async def get_current_user_token(
         raise credentials_exception from e
 
 
-# TO DO: this should be worked on further with the correct table in the DB
+async def get_auth_query_service(
+    redis_client: Redis = Depends(get_redis_client),
+    connection: AsyncConnection = Depends(get_db_connection),
+) -> AuthQueryService:
+    """Injects the database and redis connections into the AuthQueryService."""
+    return AuthQueryService(connection=connection, redis_client=redis_client, metadata=metadata)
+
+
 async def get_current_active_user(
-    token_data: Annotated[TokenData, Depends(get_current_user_token)],  # noqa: ARG001
-    service: Annotated[QueryService, Depends(get_query_service)],
-) -> dict[str, Any]:  # In the future, type-hint this to your User model!
-    """Fetches the user from the DB and ensures they are not disabled."""
+    token_data: Annotated[TokenData, Depends(get_current_user_token)],
+    auth_service: Annotated[AuthQueryService, Depends(get_auth_query_service)],
+) -> dict[str, Any]:
+    """
+    Fetches the current user based on the decoded JWT and verifies their account is active!
 
-    # Assuming you have a method to get a single record by username
-    records = await service.get_all_records_from_one_table(
-        table_name="users",
-        select_cols=["id", "username", "disabled"],
-        # Add logic in your QueryService to filter by username!
-    )
+    Args:
+        token_data (TokenData): The validated JWT payload containing the username.
+        auth_service (AuthQueryService): Injected service for auth-specific DB operations.
 
-    # Example logic: if user is not found or disabled
-    if not records:
-        raise HTTPException(status_code=401, detail="User not found")
+    Raises:
+        HTTPException (401): If the username in the token no longer exists in the database.
+        HTTPException (400): If the user's account is marked as disabled (inactive).
 
-    user = dict(records[0])
+    Returns:
+        dict[str, Any]: The user record retrieved from the database or cache.
+    """
+    user = await auth_service.get_user_by_username(username=token_data.username)
 
-    if user.get("disabled", False):
-        raise HTTPException(status_code=400, detail="Inactive user")
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+
+    if user.get("users_disabled", False):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
 
     return user
