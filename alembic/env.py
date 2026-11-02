@@ -10,8 +10,11 @@ from logging.config import fileConfig
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-import study_backend.database.auth_models  # noqa: F401
-import study_backend.database.models  # noqa: F401
+import study_backend.database.auth_models.users
+import study_backend.database.models.logistics
+import study_backend.database.models.parties
+import study_backend.database.models.products
+import study_backend.database.models.transactions
 from alembic import context
 from study_backend.configs import metadata, settings
 
