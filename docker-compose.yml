@@ -6,7 +6,7 @@ services:
     container_name: study_backend_api
     environment:
       - PYTHONPATH=/app/src
-      - REDIS_RATE_LIMIT_URL=async+redis://redis:6379/0
+      - REDIS_RATE_LIMIT_URL=redis://redis:6379/0
       - REDIS_CACHE_URL=async+redis://redis:6379/1
       - DATABASE_URL=postgresql+asyncpg://study_user:my_super_secret_password@db:5432/study_db
     ports:

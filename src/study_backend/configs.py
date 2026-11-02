@@ -20,9 +20,7 @@ class DatabaseSettings(BaseSettings):
 
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
 
-    redis_rate_limit_url: str = Field(
-        default="async+redis://redis:6379/0", alias="REDIS_RATE_LIMIT_URL"
-    )
+    redis_rate_limit_url: str = Field(default="redis://redis:6379/0", alias="REDIS_RATE_LIMIT_URL")
 
     redis_cache_url: str = Field(default="async+redis://redis:6379/1", alias="REDIS_CACHE_URL")
 
