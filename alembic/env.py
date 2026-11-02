@@ -12,8 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_engine_from_config
 
 from alembic import context
 
-# 1. Dynamically append the 'src' directory to the Python path
-# This allows Alembic to resolve 'study_backend' from the repository root.
 src_path: str = str(Path(__file__).resolve().parent.parent / "src")
 if src_path not in sys.path:
     sys.path.append(src_path)
