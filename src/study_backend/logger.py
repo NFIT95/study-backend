@@ -43,7 +43,7 @@ def setup_logging() -> None:
         "handlers": {
             "console": {
                 "class": "logging.StreamHandler",
-                "formatter": "standard",
+                "formatter": "json",
                 "filters": ["correlation_id"],
             },
         },
