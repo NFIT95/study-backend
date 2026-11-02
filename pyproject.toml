@@ -22,7 +22,8 @@ dependencies = [
     "pwdlib[argon2] (>=0.3.1,<0.4.0)",
     "pyright[nodejs] (>=1.1.414,<2.0.0)",
     "limits[async-redis] (>=5.8.0,<6.0.0)",
-    "redis (>=8.1.0,<9.0.0)"
+    "redis (>=8.1.0,<9.0.0)",
+    "alembic (>=1.20.1,<2.0.0)"
 ]
 
 [tool.poetry.group.dev.dependencies]
@@ -45,12 +46,20 @@ package-mode = false
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
+[tool.alembic]
+script_location = "alembic"
+prepend_sys_path = "."
+version_path_separator = "os"
+file_template = "%%(year)d_%%(month).2d_%%(day).2d_%%(hour).2d%%(minute).2d_%%(rev)s_%%(slug)s"
+timezone = "UTC"
+
 [tool.ruff]
 line-length = 100
 indent-width = 4
 namespace-packages = ["src/study_backend"]
 output-format = "pylint"
 show-fixes = true
+exclude = ["alembic"] 
 
 [tool.ruff.lint]
 select = [
@@ -100,6 +109,7 @@ reportUnusedVariable = false
 jobs = 0
 py-version = "3.13"
 extension-pkg-whitelist = ["orjson"]
+ignore-paths = ["alembic/.*"]
 
 [tool.pylint.classes]
 defining-attr-methods = ["__init__"]
@@ -150,5 +160,6 @@ disable = [
 exclude_dirs = [
     ".venv",
     ".ruff_cache",
-    ".github"
+    ".github",
+    "alembic"
 ]
