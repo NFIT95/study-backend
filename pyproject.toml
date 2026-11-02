@@ -24,7 +24,8 @@ dependencies = [
     "limits[async-redis] (>=5.8.0,<6.0.0)",
     "redis (>=8.1.0,<9.0.0)",
     "alembic (>=1.20.1,<2.0.0)",
-    "python-json-logger (>=4.2.0,<5.0.0)"
+    "python-json-logger (>=4.2.0,<5.0.0)",
+    "python-multipart (>=0.0.33,<0.0.34)"
 ]
 
 [tool.poetry.group.dev.dependencies]
