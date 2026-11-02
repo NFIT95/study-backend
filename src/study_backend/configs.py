@@ -16,6 +16,8 @@ metadata: MetaData = MetaData(naming_convention=SQL_ALCHEMY_NAMING_CONVENTIONS)
 
 
 class DatabaseSettings(BaseSettings):
+    """Settings for REST API databases!"""
+
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
 
     redis_rate_limit_url: str = Field(
@@ -28,7 +30,7 @@ class DatabaseSettings(BaseSettings):
 
 
 class AuthSettings(BaseSettings):
-    """REST API Auth settings managed by Pydantic."""
+    """REST API Auth settings!"""
 
     jwt_secret_key: str = Field(
         default="strange_key",

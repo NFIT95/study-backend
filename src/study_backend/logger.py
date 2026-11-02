@@ -25,6 +25,7 @@ class CorrelationIdFilter(logging.Filter):  # pylint: disable=too-few-public-met
 
 
 def setup_logging() -> None:
+    """Configure global logging!"""
     logging_config: dict[str, Any] = {
         "version": 1,
         "disable_existing_loggers": False,
@@ -34,9 +35,9 @@ def setup_logging() -> None:
             }
         },
         "formatters": {
-            "standard": {
-                "format": "%(asctime)s | [%(correlation_id)s] | %(name)s | %(levelname)s | %(message)s",
-                "datefmt": "%Y-%m-%d %H:%M:%S",
+            "json": {
+                "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
+                "format": "%(asctime)s %(correlation_id)s %(name)s %(levelname)s %(message)s",
             },
         },
         "handlers": {

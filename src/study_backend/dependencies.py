@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     db_engine.initialize_db_async_engine()
     yield
     await db_engine.shut_db_async_engine_down()
+    await redis_cache_client.aclose()
 
 
 async def get_db_connection() -> AsyncGenerator[AsyncConnection]:

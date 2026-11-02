@@ -7,6 +7,7 @@ from typing import Any
 
 import orjson
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import MetaData, Table, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -58,10 +59,14 @@ class QueryService:
         cursor_str = cursor.isoformat() if cursor else "none"
         cache_key = f"query:{table_name}:cols:{sorted_cols}:limit:{limit}:cursor:{cursor_str}"
 
-        cached_data = await self.redis_client.get(cache_key)
-        if cached_data:
-            self.logger.info("CACHE HIT: retrieved %s from Redis", table_name)
-            return orjson.loads(cached_data)
+        try:
+            cached_data = await self.redis_client.get(cache_key)
+            if cached_data:
+                self.logger.info("CACHE HIT: retrieved %s from Redis", table_name)
+                return orjson.loads(cached_data)
+        except RedisError as e:
+            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
+            # not raising as the code now calls postgresql db
 
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
@@ -87,9 +92,13 @@ class QueryService:
         records = [dict(row) for row in all_records.mappings().all()]
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
         if records:
-            await self.redis_client.setex(
-                name=cache_key, time=300, value=orjson.dumps(records).decode("utf-8")
-            )
+            try:
+                await self.redis_client.setex(
+                    name=cache_key, time=300, value=orjson.dumps(records).decode("utf-8")
+                )
+            except RedisError as e:
+                self.logger.warning("Redis cache write failed, ignoring: %s", e)
+
         return records
 
     async def get_all_records_from_one_table_stream(
