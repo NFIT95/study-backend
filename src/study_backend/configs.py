@@ -24,7 +24,7 @@ class DatabaseSettings(BaseSettings):
         default="async+redis://redis:6379/0", alias="REDIS_RATE_LIMIT_URL"
     )
 
-    redis_cache_url: str = Field(default="redis://redis:6379/1", alias="REDIS_CACHE_URL")
+    redis_cache_url: str = Field(default="async+redis://redis:6379/1", alias="REDIS_CACHE_URL")
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
