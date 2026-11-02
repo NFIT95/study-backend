@@ -9,12 +9,11 @@ from logging.config import fileConfig
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
-from study_backend.config import settings
-from study_backend.database.database import metadata
 
 import study_backend.database.auth_models  # noqa: F401
 import study_backend.database.models  # noqa: F401
 from alembic import context
+from study_backend.configs import metadata, settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
 logger = logging.getLogger("alembic.env")
