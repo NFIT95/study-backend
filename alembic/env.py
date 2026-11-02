@@ -19,8 +19,7 @@ if src_path not in sys.path:
     sys.path.append(src_path)
 
 import study_backend.database.auth_models  # noqa: F401
-import study_backend.database.logistics_models  # noqa: F401
-
+import study_backend.database.models  # noqa: F401
 from study_backend.configs import metadata, settings
 
 config: Config = context.config
