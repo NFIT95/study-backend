@@ -20,10 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.dependencies import get_db_connection, get_redis_client, lifespan, limiter
 from study_backend.middleware import CorrelationIdMiddleware
+from study_backend.routers.v1.auth.router import router as auth_router_v1
 from study_backend.routers.v1.generic import router as generic_router_v1
 
 app = FastAPI(title="Study Backend API", version="0.1.0", lifespan=lifespan)
 app.include_router(generic_router_v1, prefix="/v1")
+app.include_router(auth_router_v1, prefix="/v1/auth")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # pyright: ignore[reportArgumentType]
 # middlewares are executed in reverse order of how they are added
