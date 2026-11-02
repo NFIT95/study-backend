@@ -5,21 +5,26 @@ import logging.config
 from contextvars import ContextVar
 from typing import Any
 
-# context variable for correlation ID to track requests across a log
 request_id_context: ContextVar[str] = ContextVar("request_id", default="system")
 
 
 class CorrelationIdFilter(logging.Filter):  # pylint: disable=too-few-public-methods
-    """Injects the request UUID into log records."""
+    """A logging filter that injects a correlation ID into log records!"""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Modifies the log record to include the current correlation ID.
+
+        Args:
+            record (logging.LogRecord): The standard library log record being processed.
+
+        Returns:
+            bool: Always True to ensure the log record is successfully emitted.
+        """
         record.correlation_id = request_id_context.get()
         return True
 
 
 def setup_logging() -> None:
-    """Applies the global logging configuration."""
-
     logging_config: dict[str, Any] = {
         "version": 1,
         "disable_existing_loggers": False,
@@ -47,9 +52,12 @@ def setup_logging() -> None:
                 "level": "INFO",
                 "propagate": False,
             },
-            # library specific conf
             "uvicorn.access": {"level": "WARNING"},
             "sqlalchemy.engine": {"level": "WARNING"},
+        },
+        "root": {
+            "handlers": ["console"],
+            "level": "WARNING",
         },
     }
 
