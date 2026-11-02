@@ -22,7 +22,11 @@ class DatabaseSettings(BaseSettings):
         default=None, description="The PostgreSQL database connection string.", alias="DATABASE_URL"
     )
 
-    model_config = SettingsConfigDict(env_file=".", env_file_encoding="utf-8", extra="ignore")
+    redis_url: str | None = Field(
+        default=None, description="The Redis connection string.", alias="REDIS_URL"
+    )
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 
 class AuthSettings(BaseSettings):
