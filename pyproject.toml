@@ -54,14 +54,14 @@ timezone = "UTC"
 
 [[tool.alembic.post_write_hooks]]
 name = "ruff-lint"
-type = "console_scripts"
-entrypoint = "ruff"
+type = "exec"
+executable = "ruff"
 options = "check --fix REVISION_SCRIPT_FILENAME"
 
 [[tool.alembic.post_write_hooks]]
 name = "ruff-format"
-type = "console_scripts"
-entrypoint = "ruff"
+type = "exec"
+executable = "ruff"
 options = "format REVISION_SCRIPT_FILENAME"
 
 [tool.ruff]
