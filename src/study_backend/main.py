@@ -5,17 +5,15 @@ import logging
 
 from fastapi import Depends, FastAPI, Response, status
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from study_backend.logger import setup_logging
+from study_backend.utils import check_postgres, check_redis
 
 setup_logging()
 
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.dependencies import get_db_connection, get_redis_client, lifespan, limiter
@@ -73,24 +71,6 @@ async def readiness_check(
     redis: Redis = Depends(get_redis_client),
 ):
     """Checks if the API can serve traffic. Fails only if the primary DB is down."""
-
-    async def check_postgres(db_conn: AsyncConnection) -> str:
-        """Check if the postgresql database server is reachable!"""
-        try:
-            await db_conn.execute(text("SELECT 1"))
-            postgresql_db_status: str = "connected"
-        except OperationalError:
-            postgresql_db_status: str = "disconnected"
-        return postgresql_db_status
-
-    async def check_redis(redis_client: Redis) -> str:
-        """Check if the redis cache server is reachable!"""
-        try:
-            await redis_client.ping()
-            redis_cache_status: str = "connected"
-        except RedisError:
-            redis_cache_status: str = "disconnected"
-        return redis_cache_status
 
     pg_status, redis_status = await asyncio.gather(check_postgres(conn), check_redis(redis))
 
