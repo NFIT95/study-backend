@@ -58,7 +58,9 @@ async def liveness_check():
     response_description="A JSON object indicating the health status of the Postgresql database server connectivity.",
     operation_id="get_postgresql_database_health",
     responses={
-        status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "API server unavailable!"},
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": "Service not ready: PostgreSQL database is unreachable!"
+        },
     },
     tags=["Health", "Infrastructure", "Postgresql_database"],
 )

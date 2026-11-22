@@ -12,7 +12,14 @@ from study_backend.dependencies import db_engine, redis_cache_client
 
 
 async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
-    """Yields a database connection for the lifetime of a single request."""
+    """Yields a database connection for the lifetime of a single request!
+
+    Raises:
+        RuntimeError: If the database engine is not initialized.
+
+    Yields:
+        AsyncConnection: An asynchronous database connection.
+    """
     engine: AsyncEngine | None = db_engine.async_db_engine
     if engine is None:
         error_msg: str = "Database engine is not initialized"
@@ -23,7 +30,11 @@ async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
 
 
 async def check_postgres() -> str:
-    """Check if the postgresql database server is reachable!"""
+    """Check if the postgresql database server is reachable!
+
+    Returns:
+        str: "connected" if the database server is reachable, "disconnected" otherwise.
+    """
     engine: AsyncEngine | None = db_engine.async_db_engine
     if engine is None:
         return "disconnected"
@@ -38,7 +49,11 @@ async def check_postgres() -> str:
 
 
 async def check_redis() -> str:
-    """Check if the redis cache server is reachable!"""
+    """Check if the redis cache server is reachable!
+
+    Returns:
+        str: "connected" if the redis server is reachable, "disconnected" otherwise.
+    """
     if redis_cache_client is None:
         return "disconnected"
 
