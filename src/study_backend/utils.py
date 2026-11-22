@@ -61,5 +61,5 @@ async def check_redis() -> str:
         async with asyncio.timeout(5):
             await redis_cache_client.ping()
         return "connected"
-    except (TimeoutError, RedisError, OSError, RuntimeError, AttributeError):
+    except (TimeoutError, RedisError, OSError, RuntimeError):
         return "disconnected"
