@@ -3,8 +3,7 @@
 import asyncio
 import logging
 
-from fastapi import Depends, FastAPI, Response, status
-from redis.asyncio import Redis
+from fastapi import FastAPI, Response, status
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -14,9 +13,7 @@ from study_backend.utils import check_postgres, check_redis
 
 setup_logging()
 
-from sqlalchemy.ext.asyncio import AsyncConnection
-
-from study_backend.dependencies import get_db_connection, get_redis_client, lifespan, limiter
+from study_backend.dependencies import lifespan, limiter
 from study_backend.middleware import CorrelationIdMiddleware
 from study_backend.routers.v1.auth.router import router as auth_router_v1
 from study_backend.routers.v1.generic import router as generic_router_v1
@@ -67,12 +64,12 @@ async def liveness_check():
 )
 async def readiness_check(
     response: Response,
-    conn: AsyncConnection = Depends(get_db_connection),
-    redis: Redis = Depends(get_redis_client),
 ):
     """Checks if the API can serve traffic. Fails only if the primary DB is down."""
-
-    pg_status, redis_status = await asyncio.gather(check_postgres(conn), check_redis(redis))
+    pg_status, redis_status = await asyncio.gather(
+        check_postgres(),
+        check_redis(),
+    )
 
     if pg_status == "disconnected":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

@@ -1,12 +1,11 @@
 """Module to store API dependencies!"""
 
-from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
 import redis.asyncio as redis
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import FastAPI, Header, HTTPException, status
 from redis.asyncio import Redis
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -37,27 +36,9 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     await redis_cache_client.aclose()
 
 
-async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
-    """Yields a database connection for the lifetime of a single request."""
-    if db_engine.async_db_engine is None:
-        error_msg: str = "Database engine is not initialized"
-        raise RuntimeError(error_msg)
-
-    async with db_engine.async_db_engine.connect() as conn:
-        yield conn
-
-
-async def get_redis_client() -> Redis:
-    """Return the Redis cache client!"""
-    return redis_cache_client
-
-
-async def get_query_service(
-    redis_client: Redis = Depends(get_redis_client),
-    connection: AsyncConnection = Depends(get_db_connection),
-) -> QueryService:
+async def get_query_service(connection: AsyncConnection) -> QueryService:
     """Injects the active connection, redis cache client, and global metadata."""
-    return QueryService(connection=connection, redis_client=redis_client, metadata=metadata)
+    return QueryService(connection=connection, redis_client=redis_cache_client, metadata=metadata)
 
 
 def get_query_cursor_from_header(

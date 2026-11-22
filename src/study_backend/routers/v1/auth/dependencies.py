@@ -6,11 +6,10 @@ from typing import Annotated, Any
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import auth_settings, metadata
-from study_backend.dependencies import get_db_connection, get_redis_client
+from study_backend.dependencies import redis_cache_client
 from study_backend.routers.v1.auth.queries import AuthQueryService
 from study_backend.routers.v1.auth.schemas import TokenData
 
@@ -53,12 +52,11 @@ async def get_current_user_token(
         raise credentials_exception from e
 
 
-async def get_auth_query_service(
-    redis_client: Redis = Depends(get_redis_client),
-    connection: AsyncConnection = Depends(get_db_connection),
-) -> AuthQueryService:
+async def get_auth_query_service(connection: AsyncConnection) -> AuthQueryService:
     """Injects the database and redis connections into the AuthQueryService."""
-    return AuthQueryService(connection=connection, redis_client=redis_client, metadata=metadata)
+    return AuthQueryService(
+        connection=connection, redis_client=redis_cache_client, metadata=metadata
+    )
 
 
 async def get_current_active_user(

@@ -1,27 +1,50 @@
 """Module to store utils functions!"""
 
-from redis.asyncio import Redis
+import asyncio
+from collections.abc import AsyncGenerator
+
 from redis.exceptions import RedisError
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from study_backend.dependencies import db_engine, redis_cache_client
 
 
-async def check_postgres(db_conn: AsyncConnection) -> str:
+async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
+    """Yields a database connection for the lifetime of a single request."""
+    engine: AsyncEngine | None = db_engine.async_db_engine
+    if engine is None:
+        error_msg: str = "Database engine is not initialized"
+        raise RuntimeError(error_msg)
+
+    async with engine.connect() as conn:
+        yield conn
+
+
+async def check_postgres() -> str:
     """Check if the postgresql database server is reachable!"""
+    engine: AsyncEngine | None = db_engine.async_db_engine
+    if engine is None:
+        return "disconnected"
+
     try:
-        await db_conn.execute(text("SELECT 1"))
-        postgresql_db_status: str = "connected"
-    except OperationalError:
-        postgresql_db_status: str = "disconnected"
-    return postgresql_db_status
+        async with asyncio.timeout(5):
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        return "connected"
+    except (TimeoutError, SQLAlchemyError, OSError, RuntimeError):
+        return "disconnected"
 
 
-async def check_redis(redis_client: Redis) -> str:
+async def check_redis() -> str:
     """Check if the redis cache server is reachable!"""
+    if redis_cache_client is None:
+        return "disconnected"
+
     try:
-        await redis_client.ping()
-        redis_cache_status: str = "connected"
-    except RedisError:
-        redis_cache_status: str = "disconnected"
-    return redis_cache_status
+        async with asyncio.timeout(5):
+            await redis_cache_client.ping()
+        return "connected"
+    except (TimeoutError, RedisError, OSError, RuntimeError, AttributeError):
+        return "disconnected"
