@@ -24,7 +24,7 @@ def generate_cache_key(
     Returns:
         str: A unique cache key for the query.
     """
-    sorted_cols = ",".join(sorted(select_cols))
+    sorted_cols: str = ",".join(sorted(select_cols))
 
     if cursor is None:
         cursor_str = "none"
@@ -33,9 +33,9 @@ def generate_cache_key(
     else:
         cursor_str = cursor.astimezone(UTC).isoformat()
 
-    fingerprint = f"{sorted_cols}|{limit}|{cursor_str}"
-    query_hash = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
-    cache_key = f"study_backend:v1:records:{table_name}:{query_hash}"
+    fingerprint: str = f"{sorted_cols}|{limit}|{cursor_str}"
+    query_hash: str = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
+    cache_key: str = f"study_backend:v1:records:{table_name}:{query_hash}"
     return cache_key
 
 
