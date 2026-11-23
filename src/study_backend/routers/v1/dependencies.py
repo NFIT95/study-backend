@@ -4,15 +4,17 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import metadata
-from study_backend.dependencies import get_db_connection, non_auth_redis_cache_client
+from study_backend.dependencies import get_db_connection, get_non_auth_redis_cache_client
 from study_backend.routers.v1.queries import QueryService
 
 
 async def get_query_service(
     connection: Annotated[AsyncConnection, Depends(get_db_connection)],
+    non_auth_redis_cache_client: Annotated[Redis, Depends(get_non_auth_redis_cache_client)],
 ) -> QueryService:
     """Injects the active connection, redis cache client, and global metadata."""
     return QueryService(

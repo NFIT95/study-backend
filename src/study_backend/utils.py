@@ -2,16 +2,13 @@
 
 import asyncio
 
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from study_backend.dependencies import (
-    auth_redis_cache_client,
-    db_engine,
-    non_auth_redis_cache_client,
-)
+from study_backend.dependencies import db_engine
 
 
 async def check_postgres() -> str:
@@ -33,19 +30,25 @@ async def check_postgres() -> str:
         return "disconnected"
 
 
-async def check_redis() -> str:
+async def check_redis(
+    auth_redis_cache_client: Redis | None,
+    non_auth_redis_cache_client: Redis | None,
+) -> str:
     """Check if the redis cache server is reachable!
 
     Returns:
         str: "connected" if the redis server is reachable, "disconnected" otherwise.
     """
+    auth_redis_server_status: str = "disconnected"
+    non_auth_redis_server_status: str = "disconnected"
+
     if auth_redis_cache_client is None:
         return "auth redis cache server disconnected"
 
     try:
         async with asyncio.timeout(5):
             await auth_redis_cache_client.ping()
-        return "connected"
+        auth_redis_server_status: str = "connected"
     except (TimeoutError, RedisError, OSError, RuntimeError):
         return "auth redis cache server disconnected"
 
@@ -55,6 +58,10 @@ async def check_redis() -> str:
     try:
         async with asyncio.timeout(5):
             await non_auth_redis_cache_client.ping()
-        return "connected"
+        non_auth_redis_server_status = "connected"
     except (TimeoutError, RedisError, OSError, RuntimeError):
         return "non-auth redis cache server disconnected"
+
+    if auth_redis_server_status != "connected" or non_auth_redis_server_status != "connected":
+        return "disconnected"
+    return "connected"

@@ -1,11 +1,10 @@
 """Module to store API dependencies!"""
 
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
-import redis.asyncio as redis
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from slowapi import Limiter
@@ -25,26 +24,33 @@ limiter: Limiter = Limiter(
     key_prefix="study_backend:ratelimiter",
 )
 
-auth_redis_cache_client: Redis = redis.from_url(
-    settings.auth_redis_cache_url, encoding="utf-8", decode_responses=True
-)
-non_auth_redis_cache_client: Redis = redis.from_url(
-    settings.non_auth_redis_cache_url, encoding="utf-8", decode_responses=True
-)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manages the startup and shutdown lifecycle of the FastAPI app.
 
     Args:
         app (FastAPI): The FastAPI application instance.
 
     Yields:
-        None: This function does not yield any value, but it manages the lifespan of the app.
+        None: Manages the startup and teardown of DB and Redis clients.
     """
     app.state.is_started = False
     db_engine.initialize_db_async_engine()
+    app.state.auth_redis_cache_client = Redis.from_url(
+        settings.auth_redis_cache_url,
+        decode_responses=False,
+        socket_connect_timeout=5,
+        socket_timeout=5,
+    )
+    app.state.non_auth_redis_cache_client = Redis.from_url(
+        settings.non_auth_redis_cache_url,
+        decode_responses=False,
+        socket_connect_timeout=5,
+        socket_timeout=5,
+    )
     app.state.is_started = True
 
     try:
@@ -54,21 +60,28 @@ async def lifespan(app: FastAPI):
 
         try:
             await db_engine.shut_db_async_engine_down()
-        except (SQLAlchemyError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
-            error_msg: str = "Error shutting down Postgresql engine!"
-            logging.error(error_msg)
+        except (SQLAlchemyError, OSError, TimeoutError, RuntimeError):
+            logger.error("Error shutting down Postgresql engine!")
 
         try:
-            await auth_redis_cache_client.aclose()
-        except (RedisError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
-            error_msg: str = "Error closing Redis client!"
-            logging.error(error_msg)
+            await app.state.auth_redis.aclose()
+        except (RedisError, OSError, TimeoutError, RuntimeError):
+            logger.error("Error closing Redis auth client!")
 
         try:
-            await non_auth_redis_cache_client.aclose()
-        except (RedisError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
-            error_msg: str = "Error closing Redis client!"
-            logging.error(error_msg)
+            await app.state.non_auth_redis.aclose()
+        except (RedisError, OSError, TimeoutError, RuntimeError):
+            logger.error("Error closing Redis non-auth client!")
+
+
+def get_non_auth_redis_cache_client(request: Request) -> Redis:
+    """Returns the non-auth Redis client initialized in lifespan."""
+    return request.app.state.non_auth_redis_cache_client
+
+
+def get_auth_redis_cache_client(request: Request) -> Redis:
+    """Returns the auth Redis client initialized in lifespan."""
+    return request.app.state.auth_redis_cache_client
 
 
 async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
