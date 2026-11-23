@@ -5,11 +5,14 @@ from typing import Annotated, Any
 
 import orjson
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.database.queries import QueryService
-from study_backend.dependencies import get_query_cursor_from_header, get_query_service, limiter
+from study_backend.dependencies import limiter
+from study_backend.routers.v1.auth.dependencies import get_current_active_user
+from study_backend.routers.v1.auth.schemas import UserRecord
+from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
 from study_backend.routers.v1.schemas import CursorPaginationParams, InputSingleTableQuery
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
@@ -26,6 +29,8 @@ router = APIRouter(tags=["Generic Records v1"])
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
         },
+        status.HTTP_401_UNAUTHORIZED: {"description": "Invalid or expired token."},
+        status.HTTP_403_FORBIDDEN: {"description": "User account is inactive."},
         status.HTTP_404_NOT_FOUND: {
             "description": "The requested table or column does not exist in the schema."
         },
@@ -35,8 +40,9 @@ router = APIRouter(tags=["Generic Records v1"])
     },
 )
 @limiter.limit("60/minute")
-async def get_single_table_records(
+async def get_single_table_records(  # pylint: disable=too-many-positional-arguments
     request: Request,  # noqa: ARG001
+    response: Response,
     table_name: Annotated[
         str,
         Path(
@@ -51,6 +57,7 @@ async def get_single_table_records(
     db_request: Annotated[InputSingleTableQuery, Depends()],
     pagination: Annotated[CursorPaginationParams, Depends()],
     service: Annotated[QueryService, Depends(get_query_service)],
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
 ) -> dict[str, Any]:
     """Fetch specific columns from a single table dynamically."""
     has_more: bool = False
@@ -73,6 +80,8 @@ async def get_single_table_records(
         raw_next_cursor = (
             records[-1][f"{table_name}_created_at"] if has_more and len(records) > 0 else None
         )
+
+        response.headers["Cache-Control"] = "private, no-store"
 
         if raw_next_cursor and isinstance(raw_next_cursor, datetime):
             formatted_cursor = raw_next_cursor.isoformat()
@@ -116,6 +125,8 @@ async def get_single_table_records(
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
         },
+        status.HTTP_401_UNAUTHORIZED: {"description": "Invalid or expired token."},
+        status.HTTP_403_FORBIDDEN: {"description": "User account is inactive."},
         status.HTTP_404_NOT_FOUND: {
             "description": "The requested table or column does not exist in the schema."
         },
@@ -125,17 +136,17 @@ async def get_single_table_records(
     },
 )
 @limiter.limit("60/minute")
-async def get_single_table_records_stream(
+async def get_single_table_records_stream(  # pylint: disable=too-many-positional-arguments
     request: Request,
     table_name: Annotated[str, Path(...)],
     db_request: Annotated[InputSingleTableQuery, Depends()],
     service: Annotated[QueryService, Depends(get_query_service)],
     cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
 ) -> StreamingResponse:
     """Stream specific columns from a single table dynamically using SSE."""
-
-    if "created_at" not in db_request.select_cols:
-        db_request.select_cols.append("created_at")
+    check_table_names(table_name, service)
+    ensure_created_at_in_select_cols(db_request.select_cols, service)
 
     async def event_generator():
         try:

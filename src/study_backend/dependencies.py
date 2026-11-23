@@ -3,11 +3,9 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import Annotated
 
 import redis.asyncio as redis
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import FastAPI
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from slowapi import Limiter
@@ -15,9 +13,8 @@ from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from study_backend.configs import metadata, settings
+from study_backend.configs import settings
 from study_backend.database.engine import DbEngine
-from study_backend.database.queries import QueryService
 
 db_engine: DbEngine = DbEngine()
 limiter: Limiter = Limiter(
@@ -81,28 +78,3 @@ async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
 
     async with engine.connect() as conn:
         yield conn
-
-
-async def get_query_service(
-    connection: Annotated[AsyncConnection, Depends(get_db_connection)],
-) -> QueryService:
-    """Injects the active connection, redis cache client, and global metadata."""
-    return QueryService(connection=connection, redis_client=redis_cache_client, metadata=metadata)
-
-
-def get_query_cursor_from_header(
-    last_event_id: Annotated[
-        str | None, Header(description="Used automatically by clients for SSE resumption")
-    ] = None,
-) -> datetime | None:
-    """Parse the cursor header into a datetime object for the database query!"""
-    if not last_event_id:
-        return None
-
-    try:
-        return datetime.fromisoformat(last_event_id)
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid Last-Event-ID format. Expected ISO 8601 timestamp.",
-        ) from e
