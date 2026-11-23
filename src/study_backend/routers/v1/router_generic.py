@@ -9,11 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from study_backend.database.queries import QueryService
 from study_backend.dependencies import limiter
 from study_backend.routers.v1.auth.dependencies import get_current_active_user
 from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
+from study_backend.routers.v1.queries import QueryService
 from study_backend.routers.v1.schemas import CursorPaginationParams, InputSingleTableQuery
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
