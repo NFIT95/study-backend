@@ -165,8 +165,7 @@ class QueryService:
                 serialized_records, cache_key, self.redis_client, table_name, self.logger
             )
         except TypeError as e:
-            error_msg: str = f"Failed to serialize records for Redis cache: {e}"
-            self.logger.warning(error_msg)
+            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
 
         return records
 

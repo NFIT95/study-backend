@@ -40,6 +40,17 @@ def generate_cache_key(
 
 
 def set_orjson_dtype_default(obj: Any) -> str:
+    """Set default argument of orjson.dumps!
+
+    Args:
+        obj (Any): object to be serialized.
+
+    Returns:
+        str(obj): string casted object to be serialized.
+
+    Raises:
+        TypeError: if an object can't be serialized.
+    """
     if isinstance(obj, Decimal):
         return str(obj)
     error_msg: str = f"Object of type {type(obj)} is not JSON serializable"
