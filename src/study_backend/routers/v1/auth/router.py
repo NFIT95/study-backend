@@ -26,6 +26,10 @@ router = APIRouter(tags=["Authentication"])
     status_code=status.HTTP_200_OK,
     summary="Login to get an access token",
     operation_id="login_for_access_token",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Incorrect username or password."},
+        status.HTTP_403_FORBIDDEN: {"description": "Inactive user account."},
+    },
 )
 @limiter.limit("5/minute")
 async def login_for_access_token(
@@ -52,8 +56,8 @@ async def login_for_access_token(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
     access_token = create_access_token(
-        data={"sub": str(user_record.user_uuid)}, expires_delta=timedelta(minutes=15)
-    )  # valid for 1 hour
+        data={"sub": str(user_record.user_uuid)}, expires_delta=timedelta(minutes=60)
+    )
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
 
