@@ -1,18 +1,19 @@
 """Module to store API dependencies!"""
 
 import logging
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
 import redis.asyncio as redis
-from fastapi import FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from study_backend.configs import metadata, settings
 from study_backend.database.engine import DbEngine
@@ -64,7 +65,27 @@ async def lifespan(app: FastAPI):
             logging.error(error_msg)
 
 
-async def get_query_service(connection: AsyncConnection) -> QueryService:
+async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
+    """Yields a database connection for the lifetime of a single request!
+
+    Raises:
+        RuntimeError: If the database engine is not initialized.
+
+    Yields:
+        AsyncConnection: An asynchronous database connection.
+    """
+    engine: AsyncEngine | None = db_engine.async_db_engine
+    if engine is None:
+        error_msg: str = "Database engine is not initialized"
+        raise RuntimeError(error_msg)
+
+    async with engine.connect() as conn:
+        yield conn
+
+
+async def get_query_service(
+    connection: Annotated[AsyncConnection, Depends(get_db_connection)],
+) -> QueryService:
     """Injects the active connection, redis cache client, and global metadata."""
     return QueryService(connection=connection, redis_client=redis_cache_client, metadata=metadata)
 
