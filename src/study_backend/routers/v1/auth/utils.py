@@ -1,7 +1,9 @@
 """Module to store auth focused utils!"""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import jwt
 
@@ -35,3 +37,21 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
         to_encode, auth_settings.jwt_secret_key, algorithm=auth_settings.jwt_algorithm
     )
     return encoded_jwt
+
+
+def generate_cache_key(filter_col: str, value: str | UUID) -> str:
+    """Generate a unique cache key for the query based on selected columns, limit, cursor, and table name.
+
+    Args:
+        select_cols (list[str]): The list of columns to select from the table.
+        limit (int): The maximum number of records to retrieve.
+        cursor (datetime | None): The cursor for pagination, if any.
+        table_name (str): The name of the database table.
+
+    Returns:
+        str: A unique cache key for the query.
+    """
+    fingerprint: str = f"{filter_col}:{value}"
+    query_hash: str = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
+    cache_key: str = f"study_backend:v1:auth:users:{query_hash}"
+    return cache_key

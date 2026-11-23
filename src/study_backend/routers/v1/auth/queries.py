@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from study_backend.policies import db_retry_policy
 from study_backend.routers.v1.auth.configs import AUTH_COLUMNS
 from study_backend.routers.v1.auth.schemas import UserInDB
+from study_backend.routers.v1.auth.utils import generate_cache_key
 
 
 class AuthQueryService:
@@ -37,28 +38,26 @@ class AuthQueryService:
         self,
         filter_col: Literal["username", "user_uuid"],
         value: str | UUID,
-        use_cache: bool,
     ) -> UserInDB | None:
-        cache_key = f"auth:users:{filter_col}:{value}"
+        cache_key: str = generate_cache_key(filter_col, value)
 
-        if use_cache:
-            try:
-                cached_data = await self.redis_client.get(cache_key)
-                if cached_data:
-                    self.logger.info("CACHE HIT: retrieved auth user by %s", filter_col)
-                    return UserInDB.model_validate_json(cached_data)
-                self.logger.info("CACHE MISS: no auth user found in cache by %s", filter_col)
-            except (RedisError, ValidationError, ValueError) as e:
-                self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
+        try:
+            cached_data = await self.redis_client.get(cache_key)
+            if cached_data:
+                self.logger.info("CACHE HIT: retrieved auth user by %s", filter_col)
+                return UserInDB.model_validate_json(cached_data)
+            self.logger.info("CACHE MISS: no auth user found in cache by %s", filter_col)
+        except (RedisError, ValidationError, ValueError) as e:
+            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
-        table: Table = self.metadata.tables["oltp.users"]
+        table: Table = self.metadata.tables["users"]
         cols_to_select = [table.c[col].label(f"users_{col}") for col in self.auth_columns]
         query = select(*cols_to_select).where(table.c[filter_col] == value)
-
         result = await self.connection.execute(query)
         row = result.mappings().first()
         if not row:
             return None
+        self.logger.info("CACHE MISS: retrieved user auth data from PostgreSQL!")
 
         user_record = UserInDB(
             user_uuid=row["users_user_uuid"],
@@ -68,20 +67,19 @@ class AuthQueryService:
             created_at=row["users_created_at"],
         )
 
-        if use_cache:
-            try:
-                await self.redis_client.setex(
-                    name=cache_key, time=300, value=user_record.model_dump_json()
-                )
-            except RedisError as e:
-                self.logger.warning("Redis cache write failed, ignoring: %s", e)
+        try:
+            await self.redis_client.setex(
+                name=cache_key, time=300, value=user_record.model_dump_json()
+            )
+        except RedisError as e:
+            self.logger.warning("Redis cache write failed, ignoring: %s", e)
 
         return user_record
 
     async def get_user_by_username(self, username: str) -> UserInDB | None:
-        """Fetch a user by username (always hits DB so password changes apply immediately)."""
-        return await self._fetch_user("username", username, use_cache=False)
+        """Fetch a user by username."""
+        return await self._fetch_user("username", username)
 
     async def get_user_by_uuid(self, user_uuid: UUID) -> UserInDB | None:
-        """Fetch a user by UUID (cached in Redis for fast per-request auth checks)."""
-        return await self._fetch_user("user_uuid", user_uuid, use_cache=True)
+        """Fetch a user by UUID."""
+        return await self._fetch_user("user_uuid", user_uuid)
