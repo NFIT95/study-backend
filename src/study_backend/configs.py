@@ -20,9 +20,15 @@ class DatabaseSettings(BaseSettings):
 
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
 
-    redis_rate_limit_url: str = Field(default="redis://redis:6379/0", alias="REDIS_RATE_LIMIT_URL")
+    auth_redis_cache_url: str = Field(default="redis://redis:6379/0", alias="AUTH_REDIS_CACHE_URL")
 
-    redis_cache_url: str = Field(default="redis://redis:6379/1", alias="REDIS_CACHE_URL")
+    non_auth_redis_cache_url: str = Field(
+        default="redis://redis:6379/1", alias="NON_AUTH_REDIS_CACHE_URL"
+    )
+
+    rate_limit_redis_cache_url: str = Field(
+        default="redis://redis:6379/2", alias="RATE_LIMIT_REDIS_CACHE_URL"
+    )
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

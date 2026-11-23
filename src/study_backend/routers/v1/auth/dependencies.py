@@ -10,7 +10,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import auth_settings, metadata
-from study_backend.dependencies import get_db_connection, redis_cache_client
+from study_backend.dependencies import auth_redis_cache_client, get_db_connection
 from study_backend.routers.v1.auth.queries import AuthQueryService
 from study_backend.routers.v1.auth.schemas import TokenData, UserRecord
 
@@ -57,7 +57,7 @@ async def get_auth_query_service(
 ) -> AuthQueryService:
     """Injects the database and redis connections into the AuthQueryService."""
     return AuthQueryService(
-        connection=connection, redis_client=redis_cache_client, metadata=metadata
+        connection=connection, redis_client=auth_redis_cache_client, metadata=metadata
     )
 
 

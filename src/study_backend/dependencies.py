@@ -20,13 +20,16 @@ db_engine: DbEngine = DbEngine()
 limiter: Limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/day", "100/minute"],
-    storage_uri=settings.redis_rate_limit_url,
+    storage_uri=settings.rate_limit_redis_cache_url,
     in_memory_fallback_enabled=True,
     key_prefix="study_backend:ratelimiter",
 )
 
-redis_cache_client: Redis = redis.from_url(
-    settings.redis_cache_url, encoding="utf-8", decode_responses=True
+auth_redis_cache_client: Redis = redis.from_url(
+    settings.auth_redis_cache_url, encoding="utf-8", decode_responses=True
+)
+non_auth_redis_cache_client: Redis = redis.from_url(
+    settings.non_auth_redis_cache_url, encoding="utf-8", decode_responses=True
 )
 
 
@@ -56,7 +59,13 @@ async def lifespan(app: FastAPI):
             logging.error(error_msg)
 
         try:
-            await redis_cache_client.aclose()
+            await auth_redis_cache_client.aclose()
+        except (RedisError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
+            error_msg: str = "Error closing Redis client!"
+            logging.error(error_msg)
+
+        try:
+            await non_auth_redis_cache_client.aclose()
         except (RedisError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
             error_msg: str = "Error closing Redis client!"
             logging.error(error_msg)

@@ -7,15 +7,17 @@ from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import metadata
-from study_backend.database.queries import QueryService
-from study_backend.dependencies import get_db_connection, redis_cache_client
+from study_backend.dependencies import get_db_connection, non_auth_redis_cache_client
+from study_backend.routers.v1.queries import QueryService
 
 
 async def get_query_service(
     connection: Annotated[AsyncConnection, Depends(get_db_connection)],
 ) -> QueryService:
     """Injects the active connection, redis cache client, and global metadata."""
-    return QueryService(connection=connection, redis_client=redis_cache_client, metadata=metadata)
+    return QueryService(
+        connection=connection, redis_client=non_auth_redis_cache_client, metadata=metadata
+    )
 
 
 def get_query_cursor_from_header(

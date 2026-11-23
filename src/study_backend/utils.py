@@ -7,7 +7,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from study_backend.dependencies import db_engine, redis_cache_client
+from study_backend.dependencies import (
+    auth_redis_cache_client,
+    db_engine,
+    non_auth_redis_cache_client,
+)
 
 
 async def check_postgres() -> str:
@@ -35,12 +39,22 @@ async def check_redis() -> str:
     Returns:
         str: "connected" if the redis server is reachable, "disconnected" otherwise.
     """
-    if redis_cache_client is None:
-        return "disconnected"
+    if auth_redis_cache_client is None:
+        return "auth redis cache server disconnected"
 
     try:
         async with asyncio.timeout(5):
-            await redis_cache_client.ping()
+            await auth_redis_cache_client.ping()
         return "connected"
     except (TimeoutError, RedisError, OSError, RuntimeError):
-        return "disconnected"
+        return "auth redis cache server disconnected"
+
+    if non_auth_redis_cache_client is None:
+        return "non-auth redis cache server disconnected"
+
+    try:
+        async with asyncio.timeout(5):
+            await non_auth_redis_cache_client.ping()
+        return "connected"
+    except (TimeoutError, RedisError, OSError, RuntimeError):
+        return "non-auth redis cache server disconnected"
