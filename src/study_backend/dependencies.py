@@ -1,5 +1,6 @@
 """Module to store API dependencies!"""
 
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
@@ -7,8 +8,10 @@ from typing import Annotated
 import redis.asyncio as redis
 from fastapi import FastAPI, Header, HTTPException, status
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import metadata, settings
@@ -28,12 +31,35 @@ redis_cache_client: Redis = redis.from_url(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):  # noqa: ARG001
-    """Manages the startup and shutdown lifecycle of the FastAPI app."""
+async def lifespan(app: FastAPI):
+    """Manages the startup and shutdown lifecycle of the FastAPI app.
+
+    Args:
+        app (FastAPI): The FastAPI application instance.
+
+    Yields:
+        None: This function does not yield any value, but it manages the lifespan of the app.
+    """
+    app.state.is_started = False
     db_engine.initialize_db_async_engine()
-    yield
-    await db_engine.shut_db_async_engine_down()
-    await redis_cache_client.aclose()
+    app.state.is_started = True
+
+    try:
+        yield
+    finally:
+        app.state.is_started = False
+
+        try:
+            await db_engine.shut_db_async_engine_down()
+        except (SQLAlchemyError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
+            error_msg: str = "Error shutting down Postgresql engine!"
+            logging.error(error_msg)
+
+        try:
+            await redis_cache_client.aclose()
+        except (RedisError, OSError, TimeoutError, RuntimeError):  # noqa: BLE001
+            error_msg: str = "Error closing Redis client!"
+            logging.error(error_msg)
 
 
 async def get_query_service(connection: AsyncConnection) -> QueryService:

@@ -41,13 +41,14 @@ async def root():
     summary="Check API server health",
     response_description="A JSON object indicating the health status of the API server connectivity.",
     operation_id="get_api_server_health",
-    responses={
-        status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "API server unavailable!"},
-    },
-    tags=["Health", "Infrastructure", "API_Server"],
+    tags=["Health"],
 )
-async def liveness_check():
-    """Returns 200 immediately. If this fails, the container is dead and must be restarted."""
+async def liveness_check() -> dict[str, str]:
+    """Checks if the API server is alive. Always returns 200 unless the container is dead.
+
+    Returns:
+        dict[str, str]: A JSON object indicating the health status of the API server connectivity.
+    """
     return {"status": "alive"}
 
 
@@ -62,12 +63,19 @@ async def liveness_check():
             "description": "Service not ready: PostgreSQL database is unreachable!"
         },
     },
-    tags=["Health", "Infrastructure", "Postgresql_database"],
+    tags=["Health"],
 )
 async def readiness_check(
     response: Response,
-):
-    """Checks if the API can serve traffic. Fails only if the primary DB is down."""
+) -> dict[str, str]:
+    """Checks if the API can serve traffic. Fails only if the primary DB is down.
+
+    Args:
+        response (Response): The FastAPI Response object to set the status code.
+
+    Returns:
+        dict[str, str]: A JSON object indicating the health status of the Postgresql database server connectivity.
+    """
     pg_status, redis_status = await asyncio.gather(
         check_postgres(),
         check_redis(),
