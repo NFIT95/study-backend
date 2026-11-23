@@ -12,6 +12,11 @@ from sqlalchemy import MetaData, Table, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.policies import db_retry_policy
+from study_backend.routers.v1.queries_utils import (
+    generate_cache_key,
+    set_orjson_dtype_default,
+    write_to_redis_cache,
+)
 
 
 class QueryMetadataInputsChecker:
@@ -123,24 +128,21 @@ class QueryService:
         Returns:
             records (list[dict[str, Any]]): a list of records, where each record is a dictionary.
         """
-        sorted_cols = ",".join(sorted(select_cols))
-        cursor_str = cursor.isoformat() if cursor else "none"
-        cache_key = f"query:{table_name}:cols:{sorted_cols}:limit:{limit}:cursor:{cursor_str}"
-
-        try:
-            cached_data = await self.redis_client.get(cache_key)
-            if cached_data:
-                self.logger.info("CACHE HIT: retrieved %s from Redis", table_name)
-                return orjson.loads(cached_data)
-        except RedisError as e:
-            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
-            # not raising as the code now calls postgresql db
+        cache_key: str = generate_cache_key(select_cols, limit, cursor, table_name)
 
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
         table: Table = self.metadata.tables[table_name]
+
+        try:
+            cached_data = await self.redis_client.get(cache_key)
+            if cached_data:
+                self.logger.debug("CACHE HIT: retrieved %s from Redis", table_name)
+                return orjson.loads(cached_data)
+        except (RedisError, orjson.JSONDecodeError) as e:
+            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
         cols_to_select = [
             table.c[col_to_select].label(f"{table_name}_{col_to_select}")
@@ -150,22 +152,21 @@ class QueryService:
         query = select(*cols_to_select)
 
         if cursor is not None:
-            query = query.where(
-                table.c.created_at > cursor
-            )  # assumed that every table has a created_at column
+            query = query.where(table.c.created_at > cursor)
 
         query = query.order_by(table.c.created_at.asc()).limit(limit)
 
         all_records = await self.connection.execute(query)
         records = [dict(row) for row in all_records.mappings().all()]
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
-        if records:
-            try:
-                await self.redis_client.setex(
-                    name=cache_key, time=300, value=orjson.dumps(records).decode("utf-8")
-                )
-            except RedisError as e:
-                self.logger.warning("Redis cache write failed, ignoring: %s", e)
+        try:
+            serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
+            await write_to_redis_cache(
+                serialized_records, cache_key, self.redis_client, table_name, self.logger
+            )
+        except TypeError as e:
+            error_msg: str = f"Failed to serialize records for Redis cache: {e}"
+            self.logger.warning(error_msg)
 
         return records
 
