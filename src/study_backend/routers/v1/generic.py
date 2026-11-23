@@ -1,5 +1,6 @@
 """Module for generic database record API routes!"""
 
+import asyncio
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -138,7 +139,17 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
 @limiter.limit("60/minute")
 async def get_single_table_records_stream(  # pylint: disable=too-many-positional-arguments
     request: Request,
-    table_name: Annotated[str, Path(...)],
+    table_name: Annotated[
+        str,
+        Path(
+            title="Database Table Name",
+            description="The exact name of the database table to query.",
+            min_length=2,
+            max_length=63,
+            pattern=r"^[a-z_][a-z0-9_]*$",
+            examples=["products", "transport_assets"],
+        ),
+    ],
     db_request: Annotated[InputSingleTableQuery, Depends()],
     service: Annotated[QueryService, Depends(get_query_service)],
     cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
@@ -159,8 +170,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                     service.logger.info(f"Client disconnected. Halting stream for {table_name}.")
                     break
 
-                cursor_key = f"{table_name}_created_at"
-                raw_cursor = row[cursor_key]
+                raw_cursor = row[f"{table_name}_created_at"]
                 formatted_cursor = (
                     raw_cursor.isoformat() if isinstance(raw_cursor, datetime) else str(raw_cursor)
                 )
@@ -168,25 +178,34 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                 row_cursor_bytes = formatted_cursor.encode("utf-8")
                 json_bytes = orjson.dumps(row)
 
-                yield b"id: " + row_cursor_bytes + b"\n"
-                yield b"data: " + json_bytes + b"\n\n"
+                yield b"id: " + row_cursor_bytes + b"\ndata: " + json_bytes + b"\n\n"
+
+        except asyncio.CancelledError:
+            service.logger.info("Stream cancelled for %s.", table_name)
+            raise
 
         except KeyError as e:
-            error_msg: str = f"Resource not found: '{e.args[0]}' is not a valid table or column."
-            service.logger.error(error_msg)
-            error_payload = orjson.dumps({"status": 404, "detail": error_msg})
+            service.logger.warning("Table or column not found: %s", e)
+            error_payload = orjson.dumps({"status": 404, "detail": "Table or column not found."})
             yield b"event: error\ndata: " + error_payload + b"\n\n"
 
         except ValueError as e:
-            service.logger.error(str(e))
+            service.logger.warning("Invalid stream query parameter: %s", e)
             error_payload = orjson.dumps({"status": 400, "detail": str(e)})
             yield b"event: error\ndata: " + error_payload + b"\n\n"
 
-        except SQLAlchemyError as e:
-            service.logger.error(f"Database stream failed: {e}")
+        except SQLAlchemyError:
+            service.logger.exception("Database stream failed for %s", table_name)
             error_payload = orjson.dumps(
                 {"status": 500, "detail": "An internal database error occurred."}
             )
             yield b"event: error\ndata: " + error_payload + b"\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Accel-Buffering": "no",
+        },
+    )
