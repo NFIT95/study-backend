@@ -53,7 +53,6 @@ async def get_single_table_records(
 ) -> dict[str, Any]:
     """Fetch specific columns from a single table dynamically."""
     try:
-        # Ensure created_at is queried so we can use it as a cursor
         if "created_at" not in db_request.select_cols:
             db_request.select_cols.append("created_at")
 
