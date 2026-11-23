@@ -1,7 +1,8 @@
 """Module to store auth focused dependencies!"""
 
 import logging
-from typing import Annotated, Any
+from typing import Annotated
+from uuid import UUID
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -9,11 +10,11 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.configs import auth_settings, metadata
-from study_backend.dependencies import redis_cache_client
+from study_backend.dependencies import get_db_connection, redis_cache_client
 from study_backend.routers.v1.auth.queries import AuthQueryService
-from study_backend.routers.v1.auth.schemas import TokenData
+from study_backend.routers.v1.auth.schemas import TokenData, UserRecord
 
-module_logger: logging.Logger = logging.getLogger(__name__)
+logger: logging.Logger = logging.getLogger(__name__)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/login")
 
@@ -32,27 +33,28 @@ async def get_current_user_token(
             token,
             auth_settings.jwt_secret_key,
             algorithms=[auth_settings.jwt_algorithm],
+            options={"require": ["exp", "sub"]},
         )
-        username: str | None = payload.get("sub")
-        if username is None:
-            module_logger.warning("Token validation failed: Missing 'sub' claim.")
+        sub = payload.get("sub")
+        if not isinstance(sub, str):
             raise credentials_exception
-
-        return TokenData(username=username)
+        return TokenData(user_uuid=UUID(sub))
 
     except jwt.ExpiredSignatureError as e:
-        module_logger.info("Token validation failed: Token has expired.")
+        logger.info("Token validation failed: Token has expired.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has expired",
             headers={"WWW-Authenticate": "Bearer"},
         ) from e
-    except jwt.InvalidTokenError as e:
-        module_logger.warning("Token validation failed: Invalid signature.")
+    except (jwt.InvalidTokenError, ValueError) as e:
+        logger.warning("Token validation failed: %s", type(e).__name__)
         raise credentials_exception from e
 
 
-async def get_auth_query_service(connection: AsyncConnection) -> AuthQueryService:
+async def get_auth_query_service(
+    connection: Annotated[AsyncConnection, Depends(get_db_connection)],
+) -> AuthQueryService:
     """Injects the database and redis connections into the AuthQueryService."""
     return AuthQueryService(
         connection=connection, redis_client=redis_cache_client, metadata=metadata
@@ -62,27 +64,36 @@ async def get_auth_query_service(connection: AsyncConnection) -> AuthQueryServic
 async def get_current_active_user(
     token_data: Annotated[TokenData, Depends(get_current_user_token)],
     auth_service: Annotated[AuthQueryService, Depends(get_auth_query_service)],
-) -> dict[str, Any]:
+) -> UserRecord:
     """
     Fetches the current user based on the decoded JWT and verifies their account is active!
 
     Args:
-        token_data (TokenData): The validated JWT payload containing the username.
+        token_data (TokenData): The validated JWT payload containing the user_uuid.
         auth_service (AuthQueryService): Injected service for auth-specific DB operations.
 
     Raises:
-        HTTPException (401): If the username in the token no longer exists in the database.
-        HTTPException (400): If the user's account is marked as disabled (inactive).
+        HTTPException (401): If the user_uuid in the token no longer exists in the database.
+        HTTPException (403): If the user's account is marked as disabled (inactive).
 
     Returns:
-        dict[str, Any]: The user record retrieved from the database or cache.
+        UserRecord: The user record retrieved from the database or cache.
     """
-    user = await auth_service.get_user_by_username(username=token_data.username)
+    user_in_db = await auth_service.get_user_by_uuid(user_uuid=token_data.user_uuid)
 
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user_in_db:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    if user.get("users_is_active", False):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user")
+    if not user_in_db.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
-    return user
+    return UserRecord(
+        user_uuid=user_in_db.user_uuid,
+        username=user_in_db.username,
+        is_active=user_in_db.is_active,
+        created_at=user_in_db.created_at,
+    )
