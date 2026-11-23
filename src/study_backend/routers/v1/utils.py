@@ -2,8 +2,8 @@
 
 from fastapi import HTTPException, status
 
-from study_backend.database.queries import QueryService
 from study_backend.routers.v1.configs import ALLOWED_TABLES
+from study_backend.routers.v1.queries import QueryService
 
 
 def check_table_names(table_name: str, service: QueryService) -> None:
