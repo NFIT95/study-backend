@@ -60,7 +60,23 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     service: Annotated[QueryService, Depends(get_query_service)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
 ) -> dict[str, Any]:
-    """Fetch specific columns from a single table dynamically."""
+    """Fetch specific columns from a single table dynamically.
+
+    Args:
+        request (Request): The incoming HTTP request.
+        response (Response): The outgoing HTTP response.
+        table_name (str): The name of the database table to query.
+        db_request (InputSingleTableQuery): The request payload containing selected columns.
+        pagination (CursorPaginationParams): Pagination parameters for the query.
+        service (QueryService): The query service instance.
+        current_user (UserRecord): The currently authenticated user.
+
+    Returns:
+        dict[str, Any]: A dictionary containing the requested records and pagination metadata.
+
+    Raises:
+        HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
+    """
     has_more: bool = False
 
     check_table_names(table_name, service)
@@ -155,7 +171,25 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
     cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
 ) -> StreamingResponse:
-    """Stream specific columns from a single table dynamically using SSE."""
+    """Stream specific columns from a single table dynamically using SSE.
+
+    Args:
+        request (Request): The incoming HTTP request.
+        table_name (str): The name of the database table to query.
+        db_request (InputSingleTableQuery): The request payload containing selected columns.
+        service (QueryService): The query service instance.
+        cursor_dt (datetime | None): The cursor timestamp for pagination.
+        current_user (UserRecord): The currently authenticated user.
+
+    Returns:
+        StreamingResponse: A streaming response that yields database records as SSE events.
+
+    Yields:
+        bytes: SSE formatted bytes containing the database record or error information.
+
+    Raises:
+        HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
+    """
     check_table_names(table_name, service)
     ensure_created_at_in_select_cols(db_request.select_cols, service)
 
