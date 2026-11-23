@@ -1,7 +1,7 @@
 """Module to store database auth models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Table, func
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Table, Uuid, func, text, true
 
 from study_backend.configs import metadata
 
@@ -15,11 +15,18 @@ users_table = Table(
         comment="Unique internal identifier for the user.",
     ),
     Column(
+        "user_uuid",
+        Uuid,
+        unique=True,
+        nullable=False,
+        comment="A universally unique identifier for the user, used for external references.",
+        server_default=text("gen_random_uuid()"),
+    ),
+    Column(
         "username",
         String(255),
         unique=True,
         nullable=False,
-        index=True,
         comment="The unique login name or email address of the user.",
     ),
     Column(
@@ -31,7 +38,7 @@ users_table = Table(
     Column(
         "is_active",
         Boolean,
-        server_default="true",  # Automatically active upon creation
+        server_default=true(),  # Automatically active upon creation
         nullable=False,
         comment="Flag indicating if the user can log in and use the API.",
     ),
