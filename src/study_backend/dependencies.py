@@ -23,6 +23,8 @@ limiter: Limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/day", "100/minute"],
     storage_uri=settings.redis_rate_limit_url,
+    in_memory_fallback_enabled=True,
+    key_prefix="study_backend:ratelimiter",
 )
 
 redis_cache_client: Redis = redis.from_url(

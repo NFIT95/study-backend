@@ -43,6 +43,7 @@ async def root():
     operation_id="get_api_server_health",
     tags=["Health"],
 )
+@limiter.exempt
 async def liveness_check() -> dict[str, str]:
     """Checks if the API server is alive. Always returns 200 unless the container is dead.
 
@@ -60,33 +61,30 @@ async def liveness_check() -> dict[str, str]:
     operation_id="get_postgresql_database_health",
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "description": "Service not ready: PostgreSQL database is unreachable!"
+            "description": "Service not ready: PostgreSQL database and/or Redis server is unreachable!"
         },
     },
     tags=["Health"],
 )
+@limiter.exempt
 async def readiness_check(
     response: Response,
 ) -> dict[str, str]:
-    """Checks if the API can serve traffic. Fails only if the primary DB is down.
+    """Checks if the API can serve traffic. Fails if either the Postgresql database server or the Redis cache server is unreachable.
 
     Args:
         response (Response): The FastAPI Response object to set the status code.
 
     Returns:
-        dict[str, str]: A JSON object indicating the health status of the Postgresql database server connectivity.
+        dict[str, str]: A JSON object indicating the health status of the Postgresql database and of the Redis cache server connectivity.
     """
     pg_status, redis_status = await asyncio.gather(
         check_postgres(),
         check_redis(),
     )
 
-    if pg_status == "disconnected":
+    if pg_status == "disconnected" or redis_status == "disconnected":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "not_ready", "database": "disconnected", "redis": redis_status}
+        return {"status": "not_ready", "database": pg_status, "redis": redis_status}
 
-    if redis_status == "disconnected":
-        logger.warning("DEGRADED PERFORMANCE: Redis cache server is unreachable.")
-
-    # not checking for redis as postgresql db is enough
-    return {"status": "ready", "database": "connected", "redis": redis_status}
+    return {"status": "ready", "database": "connected", "redis": "connected"}
