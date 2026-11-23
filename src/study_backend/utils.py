@@ -1,32 +1,13 @@
 """Module to store utils functions!"""
 
 import asyncio
-from collections.abc import AsyncGenerator
 
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from study_backend.dependencies import db_engine, redis_cache_client
-
-
-async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
-    """Yields a database connection for the lifetime of a single request!
-
-    Raises:
-        RuntimeError: If the database engine is not initialized.
-
-    Yields:
-        AsyncConnection: An asynchronous database connection.
-    """
-    engine: AsyncEngine | None = db_engine.async_db_engine
-    if engine is None:
-        error_msg: str = "Database engine is not initialized"
-        raise RuntimeError(error_msg)
-
-    async with engine.connect() as conn:
-        yield conn
 
 
 async def check_postgres() -> str:
