@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.database.queries import QueryService
 from study_backend.dependencies import get_query_cursor_from_header, get_query_service, limiter
-from study_backend.schemas import CursorPaginationParams, InputSingleTableQuery
+from study_backend.routers.v1.schemas import CursorPaginationParams, InputSingleTableQuery
+from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
 router = APIRouter(tags=["Generic Records v1"])
 
@@ -52,46 +53,53 @@ async def get_single_table_records(
     service: Annotated[QueryService, Depends(get_query_service)],
 ) -> dict[str, Any]:
     """Fetch specific columns from a single table dynamically."""
-    try:
-        if "created_at" not in db_request.select_cols:
-            db_request.select_cols.append("created_at")
+    has_more: bool = False
 
+    check_table_names(table_name, service)
+    ensure_created_at_in_select_cols(db_request.select_cols, service)
+
+    try:
         records = await service.get_all_records_from_one_table(
             table_name=table_name,
             select_cols=db_request.select_cols,
-            limit=pagination.limit,
+            limit=pagination.limit + 1,
             cursor=pagination.cursor,
         )
 
-        cursor_key = f"{table_name}_created_at"
-        raw_next_cursor = records[-1][cursor_key] if len(records) > 0 else None
+        if len(records) > pagination.limit:
+            records = records[:-1]
+            has_more = True
+
+        raw_next_cursor = (
+            records[-1][f"{table_name}_created_at"] if has_more and len(records) > 0 else None
+        )
 
         if raw_next_cursor and isinstance(raw_next_cursor, datetime):
             formatted_cursor = raw_next_cursor.isoformat()
         else:
-            formatted_cursor = raw_next_cursor  # It's already an ISO string (or None)
+            formatted_cursor = raw_next_cursor
 
         return {
             "data": records,
             "metadata": {
                 "limit": pagination.limit,
                 "next_cursor": formatted_cursor,
-                "has_more": len(records) == pagination.limit,
+                "has_more": has_more,
             },
         }
 
     except KeyError as e:
-        error_msg: str = f"Resource not found: '{e.args[0]}' is not a valid table or column."
-        service.logger.error(error_msg)
+        error_msg: str = "Table or column not found."
+        service.logger.warning(error_msg)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error_msg) from e
 
     except ValueError as e:
-        service.logger.error(str(e))
+        service.logger.warning(str(e))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     except SQLAlchemyError as e:
         log_msg: str = f"Database query failed: {e}"
-        service.logger.error(log_msg)
+        service.logger.exception(log_msg)
         error_msg: str = "An internal database error occurred."
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=error_msg
