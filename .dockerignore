@@ -1,7 +1,7 @@
 # Git & version control
-.git
-.gitignore
-.gitattributes
+# .git
+# .gitignore
+# .gitattributes
 
 # Secrets, environment files & TLS certificates
 .env
