@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request
 from redis.asyncio import Redis
@@ -16,11 +17,19 @@ from study_backend.configs import settings
 from study_backend.database.engine import DbEngine
 
 db_engine: DbEngine = DbEngine()
+
+rate_limit_storage_options: dict[str, Any] = {
+    "socket_connect_timeout": 1,
+    "socket_timeout": 1,
+    **settings.redis_tls_kwargs(settings.rate_limit_redis_cache_url),
+}
+
 limiter: Limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["1000/day", "100/minute"],
     storage_uri=settings.rate_limit_redis_cache_url,
     in_memory_fallback_enabled=True,
+    storage_options=rate_limit_storage_options,
     key_prefix="study_backend:ratelimiter",
 )
 
@@ -44,12 +53,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         decode_responses=False,
         socket_connect_timeout=5,
         socket_timeout=5,
+        **settings.redis_tls_kwargs(settings.auth_redis_cache_url),
     )
     app.state.non_auth_redis_cache_client = Redis.from_url(
         settings.non_auth_redis_cache_url,
         decode_responses=False,
         socket_connect_timeout=5,
         socket_timeout=5,
+        **settings.redis_tls_kwargs(settings.non_auth_redis_cache_url),
     )
     app.state.is_started = True
 
@@ -61,17 +72,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         try:
             await db_engine.shut_db_async_engine_down()
         except (SQLAlchemyError, OSError, TimeoutError, RuntimeError):
-            logger.error("Error shutting down Postgresql engine!")
+            logger.exception("Error shutting down Postgresql engine!")
 
         try:
-            await app.state.auth_redis.aclose()
+            await app.state.auth_redis_cache_client.aclose()
         except (RedisError, OSError, TimeoutError, RuntimeError):
-            logger.error("Error closing Redis auth client!")
+            logger.exception("Error closing Redis auth client!")
 
         try:
-            await app.state.non_auth_redis.aclose()
+            await app.state.non_auth_redis_cache_client.aclose()
         except (RedisError, OSError, TimeoutError, RuntimeError):
-            logger.error("Error closing Redis non-auth client!")
+            logger.exception("Error closing Redis non-auth client!")
 
 
 def get_non_auth_redis_cache_client(request: Request) -> Redis:

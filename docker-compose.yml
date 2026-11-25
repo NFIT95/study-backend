@@ -6,14 +6,21 @@ services:
     container_name: study_backend_api
     environment:
       - PYTHONPATH=/app/src
-      - REDIS_RATE_LIMIT_URL=redis://redis:6379/0
-      - REDIS_CACHE_URL=redis://redis:6379/1
-      - DATABASE_URL=postgresql+asyncpg://study_user:my_super_secret_password@db:5432/study_db
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - AUTH_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/0
+      - NON_AUTH_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/1
+      - RATE_LIMIT_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/2
+      - REDIS_CA_CERT=/etc/ssl/redis/ca.crt
+      - REDIS_CLIENT_CERT=/etc/ssl/redis/client.crt
+      - REDIS_CLIENT_KEY=/etc/ssl/redis/client.key
     ports:
       - "8000:8000"
     volumes:
       - ./src:/app/src
       - ./alembic:/app/alembic
+      - ./certs/ca.crt:/etc/ssl/redis/ca.crt:ro
+      - ./certs/client.crt:/etc/ssl/redis/client.crt:ro
+      - ./certs/client.key:/etc/ssl/redis/client.key:ro
     env_file:
       - .env
     depends_on:
@@ -46,12 +53,33 @@ services:
     image: redis:8-alpine
     container_name: study_backend_redis
     restart: always
-    ports:
-      - "6379:6379"
+    env_file:
+      - .env
+    environment:
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
+    command:
+      - "redis-server"
+      - "/usr/local/etc/redis/redis.conf"
+      - "--requirepass"
+      - "${REDIS_PASSWORD}"
     volumes:
-      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./certs/ca.crt:/etc/redis/certs/ca.crt:ro
+      - ./certs/redis.crt:/etc/redis/certs/redis.crt:ro
+      - ./certs/redis.key:/etc/redis/certs/redis.key:ro
+      - ./certs/client.crt:/etc/redis/certs/client.crt:ro
+      - ./certs/client.key:/etc/redis/certs/client.key:ro
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        [
+          "CMD",
+          "redis-cli",
+          "--tls",
+          "--cacert", "/etc/redis/certs/ca.crt",
+          "--cert", "/etc/redis/certs/client.crt",
+          "--key", "/etc/redis/certs/client.key",
+          "ping",
+        ]
       interval: 5s
       timeout: 5s
       retries: 5
