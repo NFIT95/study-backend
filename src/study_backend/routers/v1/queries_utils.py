@@ -35,7 +35,7 @@ def generate_cache_key(
 
     fingerprint: str = f"{sorted_cols}|{limit}|{cursor_str}"
     query_hash: str = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
-    cache_key: str = f"study_backend:v1:records:{table_name}:{query_hash}"
+    cache_key: str = f"non_auth:study_backend:v1:records:{table_name}:{query_hash}"
     return cache_key
 
 

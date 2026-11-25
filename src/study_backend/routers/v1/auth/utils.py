@@ -53,5 +53,5 @@ def generate_cache_key(filter_col: str, value: str | UUID) -> str:
     """
     fingerprint: str = f"{filter_col}:{value}"
     query_hash: str = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
-    cache_key: str = f"study_backend:v1:auth:users:{query_hash}"
+    cache_key: str = f"auth:study_backend:v1:auth:users:{query_hash}"
     return cache_key
