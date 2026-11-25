@@ -8,6 +8,7 @@ mkdir -p "$CERT_DIR"
 
 cleanup() {
   rm -f \
+    "$CERT_DIR/ca.cnf" \
     "$CERT_DIR/redis.csr" \
     "$CERT_DIR/client.csr" \
     "$CERT_DIR/ca.srl" \
@@ -16,12 +17,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "==> Generating local Certificate Authority (CA)..."
+echo "==> Generating RFC 5280-compliant local Certificate Authority (CA)..."
 openssl genrsa -out "$CERT_DIR/ca.key" 4096
+
+cat > "$CERT_DIR/ca.cnf" <<EOF
+[req]
+distinguished_name = dn
+x509_extensions = v3_ca
+prompt = no
+
+[dn]
+CN = StudyBackend-Local-CA
+
+[v3_ca]
+basicConstraints = critical, CA:TRUE
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always, issuer
+EOF
+
 openssl req -x509 -new -nodes -sha256 \
   -key "$CERT_DIR/ca.key" \
   -days "$DAYS" \
-  -subj "/CN=StudyBackend-Local-CA" \
+  -config "$CERT_DIR/ca.cnf" \
   -out "$CERT_DIR/ca.crt"
 
 echo "==> Generating Redis server certificate..."
@@ -32,8 +50,12 @@ openssl req -new \
   -out "$CERT_DIR/redis.csr"
 
 cat > "$CERT_DIR/server.ext" <<EOF
-subjectAltName=DNS:redis,DNS:localhost,IP:127.0.0.1
-extendedKeyUsage=serverAuth
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid, issuer
+subjectAltName = DNS:redis, DNS:localhost, IP:127.0.0.1
 EOF
 
 openssl x509 -req \
@@ -54,7 +76,11 @@ openssl req -new \
   -out "$CERT_DIR/client.csr"
 
 cat > "$CERT_DIR/client.ext" <<EOF
-extendedKeyUsage=clientAuth
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = clientAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid, issuer
 EOF
 
 openssl x509 -req \
@@ -69,7 +95,6 @@ openssl x509 -req \
 
 echo "==> Setting file permissions..."
 chmod 600 "$CERT_DIR/ca.key"
-# allow the non-root 'redis' user inside redis:8-alpine to read mounted files
 chmod 644 \
   "$CERT_DIR/ca.crt" \
   "$CERT_DIR/redis.crt" \
