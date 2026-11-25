@@ -1,0 +1,46 @@
+# Git & version control
+.git
+.gitignore
+.gitattributes
+
+# Secrets, environment files & TLS certificates
+.env
+.env.*
+certs/
+*.crt
+*.key
+*.pem
+*.csr
+*.srl
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Docker & local infrastructure configs
+Dockerfile*
+docker-compose*.yml
+docker-compose*.yaml
+.dockerignore
+redis.conf
+
+# Tests, scripts & documentation
+tests/
+scripts/
+docs/
+*.md
+
+# IDE & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
