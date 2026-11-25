@@ -7,9 +7,9 @@ services:
     environment:
       - PYTHONPATH=/app/src
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      - AUTH_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/0
-      - NON_AUTH_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/1
-      - RATE_LIMIT_REDIS_CACHE_URL=rediss://:${REDIS_PASSWORD}@redis:6379/2
+      - AUTH_REDIS_CACHE_URL=rediss://cache_client:${REDIS_CACHE_PASSWORD}@redis:6379/0
+      - NON_AUTH_REDIS_CACHE_URL=rediss://cache_client:${REDIS_CACHE_PASSWORD}@redis:6379/1
+      - RATE_LIMIT_REDIS_CACHE_URL=rediss://rate_limiter:${REDIS_RATE_LIMIT_PASSWORD}@redis:6379/2
       - REDIS_CA_CERT=/etc/ssl/redis/ca.crt
       - REDIS_CLIENT_CERT=/etc/ssl/redis/client.crt
       - REDIS_CLIENT_KEY=/etc/ssl/redis/client.key
@@ -56,14 +56,13 @@ services:
     env_file:
       - .env
     environment:
-      - REDISCLI_AUTH=${REDIS_PASSWORD}
+      - REDISCLI_AUTH=${REDIS_HEALTHCHECK_PASSWORD}
     command:
       - "redis-server"
       - "/usr/local/etc/redis/redis.conf"
-      - "--requirepass"
-      - "${REDIS_PASSWORD}"
     volumes:
       - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./users.acl:/etc/redis/users.acl:ro
       - ./certs/ca.crt:/etc/redis/certs/ca.crt:ro
       - ./certs/redis.crt:/etc/redis/certs/redis.crt:ro
       - ./certs/redis.key:/etc/redis/certs/redis.key:ro
@@ -78,6 +77,7 @@ services:
           "--cacert", "/etc/redis/certs/ca.crt",
           "--cert", "/etc/redis/certs/client.crt",
           "--key", "/etc/redis/certs/client.key",
+          "--user", "healthcheck",
           "ping",
         ]
       interval: 5s

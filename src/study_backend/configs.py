@@ -28,15 +28,9 @@ class DatabaseSettings(BaseSettings):
     """Settings for REST API databases!"""
 
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
-
-    auth_redis_cache_url: str = Field(default="redis://redis:6379/0", alias="AUTH_REDIS_CACHE_URL")
-    non_auth_redis_cache_url: str = Field(
-        default="redis://redis:6379/1", alias="NON_AUTH_REDIS_CACHE_URL"
-    )
-    rate_limit_redis_cache_url: str = Field(
-        default="redis://redis:6379/2", alias="RATE_LIMIT_REDIS_CACHE_URL"
-    )
-
+    auth_redis_cache_url: str = Field(alias="AUTH_REDIS_CACHE_URL")
+    non_auth_redis_cache_url: str = Field(alias="NON_AUTH_REDIS_CACHE_URL")
+    rate_limit_redis_cache_url: str = Field(alias="RATE_LIMIT_REDIS_CACHE_URL")
     redis_ca_cert: str | None = Field(default=None, alias="REDIS_CA_CERT")
     redis_client_cert: str | None = Field(default=None, alias="REDIS_CLIENT_CERT")
     redis_client_key: str | None = Field(default=None, alias="REDIS_CLIENT_KEY")
@@ -79,5 +73,5 @@ class AuthSettings(BaseSettings):
     )
 
 
-settings = DatabaseSettings()
+settings = DatabaseSettings()  # pyright: ignore[reportCallIssue]
 auth_settings = AuthSettings()
