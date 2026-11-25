@@ -21,8 +21,6 @@ services:
       - ./certs/ca.crt:/etc/ssl/redis/ca.crt:ro
       - ./certs/client.crt:/etc/ssl/redis/client.crt:ro
       - ./certs/client.key:/etc/ssl/redis/client.key:ro
-    env_file:
-      - .env
     depends_on:
       db:
         condition: service_healthy
@@ -33,12 +31,10 @@ services:
     image: postgres:16-alpine
     container_name: study_backend_db
     environment:
-      - POSTGRES_USER=study_user
-      - POSTGRES_PASSWORD=my_super_secret_password
-      - POSTGRES_DB=study_db
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
     restart: always
-    env_file:
-      - .env
     ports:
       - "5432:5432"
     volumes:
@@ -53,8 +49,6 @@ services:
     image: redis:8-alpine
     container_name: study_backend_redis
     restart: always
-    env_file:
-      - .env
     environment:
       - REDISCLI_AUTH=${REDIS_HEALTHCHECK_PASSWORD}
     command:
@@ -86,4 +80,3 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
