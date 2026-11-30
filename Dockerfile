@@ -20,8 +20,9 @@ RUN poetry check && \
     --no-ansi \
     --no-root
 
+COPY alembic ./alembic
 COPY src/ ./src/
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn study_backend.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn study_backend.main:app --host 0.0.0.0 --port 8000"]
