@@ -200,7 +200,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                     service.logger.info(f"Client disconnected. Halting stream for {table_name}.")
                     break
 
-                raw_cursor = row[f"{table_name}_created_at"]
+                raw_cursor = row["created_at"]
                 formatted_cursor = (
                     raw_cursor.isoformat() if isinstance(raw_cursor, datetime) else str(raw_cursor)
                 )
