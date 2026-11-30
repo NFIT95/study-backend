@@ -144,10 +144,7 @@ class QueryService:
         except (RedisError, orjson.JSONDecodeError) as e:
             self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
-        cols_to_select = [
-            table.c[col_to_select].label(f"{table_name}_{col_to_select}")
-            for col_to_select in select_cols
-        ]
+        cols_to_select = [table.c[col_to_select] for col_to_select in select_cols]
 
         query = select(*cols_to_select)
 
@@ -187,10 +184,7 @@ class QueryService:
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
         table: Table = self.metadata.tables[table_name]
-        cols_to_select = [
-            table.c[col_to_select].label(f"{table_name}_{col_to_select}")
-            for col_to_select in select_cols
-        ]
+        cols_to_select = [table.c[col_to_select] for col_to_select in select_cols]
         query = select(*cols_to_select)
 
         if cursor is not None:
