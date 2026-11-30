@@ -3,7 +3,7 @@
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Table, Uuid, func, text, true
 
-from study_backend.configs import metadata
+from study_backend.database.metadata import metadata
 
 users_table = Table(
     "users",

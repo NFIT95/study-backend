@@ -3,7 +3,7 @@
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table, func
 
-from study_backend.configs import metadata
+from study_backend.database.metadata import metadata
 
 commodities_table = Table(
     "commodities",

@@ -7,7 +7,7 @@ from fastapi import Depends, Header, HTTPException, status
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.configs import metadata
+from study_backend.database.registry import metadata
 from study_backend.dependencies import get_db_connection, get_non_auth_redis_cache_client
 from study_backend.routers.v1.queries import QueryService
 

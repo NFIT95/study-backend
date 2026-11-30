@@ -14,7 +14,7 @@ from sqlalchemy import (
     func,
 )
 
-from study_backend.configs import metadata
+from study_backend.database.metadata import metadata
 
 trades_table = Table(
     "trades",

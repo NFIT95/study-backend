@@ -4,7 +4,7 @@
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, Table, func
 from sqlalchemy.dialects.postgresql import JSONB
 
-from study_backend.configs import metadata
+from study_backend.database.metadata import metadata
 
 transport_modes_table = Table(
     "transport_modes",
