@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 import orjson
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -55,8 +55,8 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
             examples=["products", "transport_assets"],
         ),
     ],
-    db_request: Annotated[InputSingleTableQuery, Depends()],
-    pagination: Annotated[CursorPaginationParams, Depends()],
+    db_request: Annotated[InputSingleTableQuery, Query()],
+    pagination: Annotated[CursorPaginationParams, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
 ) -> dict[str, Any]:
