@@ -22,7 +22,7 @@ router = APIRouter(tags=["Trades Records v1"])
 
 
 @router.get(
-    "/records/{table_name}",
+    "/trades_records/{table_name}",
     status_code=status.HTTP_200_OK,
     summary="Query a single table",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
