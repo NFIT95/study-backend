@@ -14,7 +14,11 @@ from study_backend.routers.v1.auth.dependencies import get_current_active_user
 from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
 from study_backend.routers.v1.queries import QueryService
-from study_backend.routers.v1.queries_utils import set_orjson_dtype_default
+from study_backend.routers.v1.queries_utils import (
+    get_data_for_response,
+    get_formatted_cursor,
+    set_orjson_dtype_default,
+)
 from study_backend.routers.v1.schemas import CursorPaginationParams, InputSelectCols
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
@@ -89,27 +93,18 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
         cursor=pagination.cursor,
     )
 
-    if len(records) > pagination.limit:
-        records = records[:-1]
-        has_more = True
-
-    raw_next_cursor = records[-1]["created_at"] if has_more and len(records) > 0 else None
+    formatted_cursor: str | None = get_formatted_cursor(records, pagination.limit, has_more)
 
     response.headers["Cache-Control"] = "private, no-store"
 
-    if raw_next_cursor and isinstance(raw_next_cursor, datetime):
-        formatted_cursor = raw_next_cursor.isoformat()
-    else:
-        formatted_cursor = raw_next_cursor
+    data: dict[str, Any] = get_data_for_response(
+        records,
+        pagination.limit,
+        formatted_cursor,
+        has_more,
+    )
 
-    return {
-        "data": records,
-        "metadata": {
-            "limit": pagination.limit,
-            "next_cursor": formatted_cursor,
-            "has_more": has_more,
-        },
-    }
+    return data
 
 
 @router.get(
