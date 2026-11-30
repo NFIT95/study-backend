@@ -193,7 +193,7 @@ class QueryService:
         query = query.order_by(table.c.created_at.asc())
         all_records = await self.connection.stream(query)
         async for row in all_records.mappings():
-            yield {str(k): v for k, v in row.items()}
+            yield {str(key): value for key, value in row.items()}
 
         self.logger.info("SUCCESS: retrieved data from %s", table_name)
 
