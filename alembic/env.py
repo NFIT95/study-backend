@@ -17,8 +17,8 @@ import study_backend.database.models.parties
 import study_backend.database.models.products
 import study_backend.database.models.transactions
 from alembic import context
-from study_backend.configs import settings
 from study_backend.database.registry import metadata
+from study_backend.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
 
