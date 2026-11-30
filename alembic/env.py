@@ -21,15 +21,13 @@ from study_backend.configs import metadata, settings
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
 logger = logging.getLogger("alembic.env")
 
-target_metadata = metadata
-
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
     url = str(settings.database_url)
     context.configure(
         url=url,
-        target_metadata=target_metadata,
+        target_metadata=metadata,
         literal_binds=True,
         include_schemas=True,
         dialect_opts={"paramstyle": "named"},
@@ -41,9 +39,17 @@ def run_migrations_offline() -> None:
 
 def do_run_migrations(connection) -> None:
     """Synchronous helper to run the migrations."""
-    context.configure(connection=connection, target_metadata=target_metadata, include_schemas=True)
+    context.configure(
+        connection=connection,
+        target_metadata=metadata,
+        include_schemas=True,
+    )
+
+    schemas = {table.schema for table in metadata.tables.values() if table.schema}
 
     with context.begin_transaction():
+        for schema in sorted(schemas):
+            connection.execute(CreateSchema(schema, if_not_exists=True))
         context.run_migrations()
 
 
