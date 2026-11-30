@@ -50,7 +50,7 @@ class AuthQueryService:
         except (RedisError, ValidationError, ValueError) as e:
             self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
-        table: Table = self.metadata.tables["users"]
+        table: Table = self.metadata.tables["oltp.users"]
         cols_to_select = [table.c[col].label(f"users_{col}") for col in self.auth_columns]
         query = select(*cols_to_select).where(table.c[filter_col] == value)
         result = await self.connection.execute(query)
