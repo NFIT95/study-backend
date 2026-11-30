@@ -20,6 +20,7 @@ RUN poetry check && \
     --no-ansi \
     --no-root
 
+COPY data ./data
 COPY alembic ./alembic
 COPY src/ ./src/
 
