@@ -1,5 +1,6 @@
-"""Module to populate postgresql db with dummy data!"""
+"""Module to populate postgresql db with dummy data - this is an ad hoc module not consistent with best practices!"""
 
+import asyncio
 import csv
 from collections.abc import Callable
 from pathlib import Path
@@ -9,7 +10,9 @@ import sqlalchemy as sa
 from pwdlib import PasswordHash
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from study_backend.configs import metadata, settings
 from study_backend.database.configs import CSVS_LOAD_ORDER, DATA_TYPE_CONVERTERS
 
 
@@ -19,14 +22,14 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
     def __init__(  # pylint: disable=too-many-positional-arguments, dangerous-default-value
         self,
         connection: Connection,
-        metadata: sa.MetaData,
+        db_seeding_metadata: sa.MetaData,
         data_dir: Path,
         schema: str = "oltp",
         csvs_load_order: tuple[tuple[str, str, str], ...] = CSVS_LOAD_ORDER,
         data_type_converters: dict[type, Callable[[str], Any]] = DATA_TYPE_CONVERTERS,
     ) -> None:
         self.connection = connection
-        self.metadata = metadata
+        self.metadata = db_seeding_metadata
         self.data_dir = data_dir
         self.schema = schema
         self.password_hash = PasswordHash.recommended()
@@ -110,3 +113,23 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
 
             if "id" in raw_rows[0]:
                 self._sync_sequence(table_name)
+
+
+async def main() -> None:
+    data_dir = Path(__file__).resolve().parents[3] / "data"
+    engine = create_async_engine(str(settings.database_url))
+
+    async with engine.begin() as conn:
+        await conn.run_sync(
+            lambda sync_conn: DatabaseSeeder(
+                connection=sync_conn,
+                db_seeding_metadata=metadata,
+                data_dir=data_dir,
+            ).seed_db()
+        )
+
+    await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

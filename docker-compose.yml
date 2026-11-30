@@ -18,6 +18,7 @@ services:
     volumes:
       - ./src:/app/src
       - ./alembic:/app/alembic
+      - ./data:/app/data
       - ./certs/ca.crt:/etc/ssl/redis/ca.crt:ro
       - ./certs/client.crt:/etc/ssl/redis/client.crt:ro
       - ./certs/client.key:/etc/ssl/redis/client.key:ro
