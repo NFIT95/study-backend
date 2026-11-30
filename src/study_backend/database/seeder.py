@@ -23,7 +23,7 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
         connection: Connection,
         data_dir: Path,
         schema: str = "oltp",
-        csvs_load_order: tuple[tuple[str, str, str], ...] = CSVS_LOAD_ORDER,
+        csvs_load_order: tuple[tuple[str, str, tuple[str, ...]], ...] = CSVS_LOAD_ORDER,
         data_type_converters: dict[type, Callable[[str], Any]] = DATA_TYPE_CONVERTERS,
     ) -> None:
         """Initialize the database seeder.
@@ -108,16 +108,18 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
         self,
         table: sa.Table,
         rows: list[dict[str, Any]],
-        conflict_col: str,
+        conflict_cols: tuple[str, ...],
     ) -> None:
         """Insert rows idempotently using PostgreSQL ON CONFLICT DO NOTHING.
 
         Args:
             table: Reflected SQLAlchemy Table object to insert into.
             rows: Prepared row dictionaries ready for insertion.
-            conflict_col: Column name used to detect duplicate rows on conflict.
+            conflict_cols: Column names forming the unique or primary-key constraint.
         """
-        stmt = pg_insert(table).values(rows).on_conflict_do_nothing(index_elements=[conflict_col])
+        stmt = (
+            pg_insert(table).values(rows).on_conflict_do_nothing(index_elements=list(conflict_cols))
+        )
         self.connection.execute(stmt)
 
     def _sync_sequence(self, table_name: str) -> None:
