@@ -7,8 +7,7 @@ from typing import Any
 
 import orjson
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
-from sqlalchemy import Column, MetaData, Table, select
+from sqlalchemy import Column, ColumnElement, MetaData, Table, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.exceptions import ResourceNotFoundError
@@ -118,33 +117,29 @@ class QueryService:
         limit: int = 1000,
         cursor: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Get all records from one table!
+        """Get all records from one table.
 
         Args:
-            table_name (str) table to select from the db.
-            select_cols (list[str]): lists of cols to select from the table.
-            limit (int): max number of records to be returned.
-            cursor (datetime | None): timestamp value to filter a db table timestamp column.
+            table_name (str): Table to select from the database.
+            select_cols (list[str]): Columns to select from the table.
+            limit (int): Maximum number of records to return.
+            cursor (datetime | None): Timestamp cursor to filter created_at.
 
         Returns:
-            records (list[dict[str, Any]]): a list of records, where each record is a dictionary.
+            list[dict[str, Any]]: Records from the table as plain dictionaries.
         """
-        cache_key: str = generate_cache_key(select_cols, limit, cursor, table_name)
-
-        query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
+
+        cache_key: str = generate_cache_key(select_cols, limit, cursor, table_name)
+
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        if cached_records is not None:
+            return cached_records
+
         table: Table = self.metadata.tables[table_name]
-
-        try:
-            cached_data = await self.redis_client.get(cache_key)
-            if cached_data:
-                self.logger.debug("CACHE HIT: retrieved %s from Redis", table_name)
-                return orjson.loads(cached_data)
-        except (RedisError, orjson.JSONDecodeError) as e:
-            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
-
         cols_to_select = [table.c[col_to_select] for col_to_select in select_cols]
 
         query = select(*cols_to_select)
@@ -155,8 +150,11 @@ class QueryService:
         query = query.order_by(table.c.created_at.asc()).limit(limit)
 
         all_records = await self.connection.execute(query)
-        records = [dict(row) for row in all_records.mappings().all()]
+        records: list[dict[str, Any]] = [
+            {str(k): v for k, v in row.items()} for row in all_records.mappings().all()
+        ]
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
+
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
             await write_to_redis_cache(
@@ -204,39 +202,61 @@ class QueryService:
     @db_retry_policy
     async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments, too-many-locals
         self,
-        select_cols_per_table: list[str],
+        trades_to_select_cols: list[str],
+        products_to_select_cols: list[str],
+        counterparty_to_select_cols: list[str],
         direction_filter_values: list[str] | None = None,
         counterparty_id_filter_values: list[int] | None = None,
         limit: int = 1000,
         cursor: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Get relevant records from trades joined to products and counterparties!
+        """Get relevant records from trades joined to products and counterparties."""
+        table_specs: list[tuple[str, list[str]]] = [
+            ("oltp.trades", trades_to_select_cols),
+            ("oltp.products", products_to_select_cols),
+            ("oltp.counterparties", counterparty_to_select_cols),
+        ]
+        in_filters: list[tuple[str, str, list[Any] | None]] = [
+            ("dir", "direction", direction_filter_values),
+            ("cp", "counterparty_id", counterparty_id_filter_values),
+        ]
 
-        Args:
-            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
-            direction_filter_values (list[str]): values of trade direction to filter for.
-            counterparty_id_filter_values (list[int]): values of counterparty_id to filter for.
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
+            self.metadata,
+            [name for name, _ in table_specs],
+            [cols for _, cols in table_specs],
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
 
-        Returns:
-            records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
-        """
-        select_cols_all_tables: list[str] = [
-            select_cols for select_cols in select_cols_per_table for select_col in select_cols
+        select_cols_and_filters: list[str] = [
+            *(f"{name}:{col}" for name, cols in table_specs for col in cols),
+            *(
+                f"{prefix}:{value}"
+                for prefix, _, values in in_filters
+                if values
+                for value in values
+            ),
         ]
         cache_key: str = generate_cache_key(
-            select_cols_all_tables, limit, cursor, "oltp.trades_oltp.products_oltp.counterparties"
+            select_cols_and_filters,
+            limit,
+            cursor,
+            "oltp.trades_oltp.products_oltp.counterparties",
         )
-        cols_to_select: list[Column] = []
+
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        if cached_records is not None:
+            return cached_records
+
         trades_table: Table = self.metadata.tables["oltp.trades"]
         products_table: Table = self.metadata.tables["oltp.products"]
         counterparties_table: Table = self.metadata.tables["oltp.counterparties"]
 
-        await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
-
-        for table, select_cols in zip(
-            [trades_table, products_table, counterparties_table], select_cols_per_table
-        ):
-            cols_to_select.extend([table.c[col_to_select] for col_to_select in select_cols])
+        cols_to_select = [
+            self.metadata.tables[name].c[col].label(f"{self.metadata.tables[name].name}_{col}")
+            for name, cols in table_specs
+            for col in cols
+        ]
 
         trade_joins = trades_table.join(
             products_table,
@@ -246,21 +266,24 @@ class QueryService:
             trades_table.c.counterparty_id == counterparties_table.c.id,
         )
 
-        query = select(*cols_to_select).select_from(trade_joins)
-
+        where_clauses: list[ColumnElement[bool]] = [
+            trades_table.c[col_name].in_(values) for _, col_name, values in in_filters if values
+        ]
         if cursor is not None:
-            query = query.where(trades_table.c.created_at > cursor)
+            where_clauses.append(trades_table.c.created_at > cursor)
 
-        if direction_filter_values:
-            query = query.where(trades_table.c.direction.in_(direction_filter_values))
-
-        if counterparty_id_filter_values:
-            query = query.where(trades_table.c.counterparty_id.in_(counterparty_id_filter_values))
-
-        query = query.order_by(trades_table.c.created_at.asc()).limit(limit)
+        query = (
+            select(*cols_to_select)
+            .select_from(trade_joins)
+            .where(*where_clauses)
+            .order_by(trades_table.c.created_at.asc())
+            .limit(limit)
+        )
 
         all_records = await self.connection.execute(query)
-        records = [dict(row) for row in all_records.mappings().all()]
+        records: list[dict[str, Any]] = [
+            {str(key): value for key, value in row.items()} for row in all_records.mappings().all()
+        ]
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:

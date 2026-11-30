@@ -12,12 +12,12 @@ from redis.exceptions import RedisError
 
 
 def generate_cache_key(
-    select_cols: list[str], limit: int, cursor: datetime | None, table_name: str
+    select_cols_and_filters: list[str], limit: int, cursor: datetime | None, table_name: str
 ) -> str:
     """Generate a unique cache key for the query based on selected columns, limit, cursor, and table name.
 
     Args:
-        select_cols (list[str]): The list of columns to select from the table.
+        select_cols_and_filters (list[str]): The list of columns to select from the table and the filters to filter it for.
         limit (int): The maximum number of records to retrieve.
         cursor (datetime | None): The cursor for pagination, if any.
         table_name (str): The name of the database table.
@@ -25,7 +25,7 @@ def generate_cache_key(
     Returns:
         str: A unique cache key for the query.
     """
-    sorted_cols: str = ",".join(sorted(select_cols))
+    sorted_cols: str = ",".join(sorted(select_cols_and_filters))
 
     if cursor is None:
         cursor_str = "none"
@@ -58,30 +58,25 @@ def set_orjson_dtype_default(obj: Any) -> str:
     raise TypeError(error_msg)
 
 
-def get_formatted_cursor(records: list[dict[str, Any]], limit: int, has_more: bool) -> str | None:
-    """Get the formatted cursor with which pagination is enforced for a GET request!"""
-    if len(records) > limit:
-        records = records[:-1]
-        has_more = True
-
-    raw_next_cursor = records[-1]["created_at"] if has_more and len(records) > 0 else None
-
-    formatted_cursor: str | None = (
-        raw_next_cursor.isoformat() if isinstance(raw_next_cursor, datetime) else raw_next_cursor
-    )
-    return formatted_cursor
-
-
-def get_data_for_response(
-    records: list[dict[str, Any]], limit: int, formatted_cursor: str | None, has_more: bool
+def get_paginated_response_data(
+    records: list[dict[str, Any]],
+    limit: int,
+    cursor_column_name: str = "created_at",
 ) -> dict[str, Any]:
-    """Return data for GET API endpoint response!"""
+    """Set cache headers and build a cursor-paginated response payload."""
+    formatted_cursor: str | None = None
+    if len(records) > limit:
+        raw_next_cursor = records[limit - 1][cursor_column_name]
+        formatted_cursor = (
+            raw_next_cursor.isoformat()
+            if isinstance(raw_next_cursor, datetime)
+            else raw_next_cursor
+        )
     data: dict[str, Any] = {
-        "data": records,
+        "data": records[:limit],
         "metadata": {
             "limit": limit,
             "next_cursor": formatted_cursor,
-            "has_more": has_more,
         },
     }
     return data

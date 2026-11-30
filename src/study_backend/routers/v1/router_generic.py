@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 import orjson
 from fastapi import APIRouter, Depends, Path, Query, Request, status
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.dependencies import limiter
@@ -15,8 +15,7 @@ from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
 from study_backend.routers.v1.queries import QueryService
 from study_backend.routers.v1.queries_utils import (
-    get_data_for_response,
-    get_formatted_cursor,
+    get_paginated_response_data,
     set_orjson_dtype_default,
 )
 from study_backend.routers.v1.schemas import CursorPaginationParams, InputSelectCols
@@ -48,7 +47,6 @@ router = APIRouter(tags=["Generic Records v1"])
 @limiter.limit("60/minute")
 async def get_single_table_records(  # pylint: disable=too-many-positional-arguments
     request: Request,  # noqa: ARG001
-    response: Response,
     table_name: Annotated[
         str,
         Path(
@@ -62,13 +60,12 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     db_request: Annotated[InputSelectCols, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
-    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa: ARG001
 ) -> dict[str, Any]:
     """Fetch specific columns from a single table dynamically.
 
     Args:
         request (Request): The incoming HTTP request.
-        response (Response): The outgoing HTTP response.
         table_name (str): The name of the database table to query.
         db_request (InputSelectCols): The request payload containing selected columns.
         pagination (CursorPaginationParams): Pagination parameters for the query.
@@ -77,34 +74,24 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
 
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
-
-    Raises:
-        HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
     """
-    has_more: bool = False
-
     check_table_names(table_name, service)
     ensure_created_at_in_select_cols(db_request.select_cols, service)
 
-    records = await service.get_all_records_from_one_table(
+    records: list[dict[str, Any]] = await service.get_all_records_from_one_table(
         table_name=table_name,
         select_cols=db_request.select_cols,
         limit=pagination.limit + 1,
         cursor=pagination.cursor,
     )
 
-    formatted_cursor: str | None = get_formatted_cursor(records, pagination.limit, has_more)
-
-    response.headers["Cache-Control"] = "private, no-store"
-
-    data: dict[str, Any] = get_data_for_response(
+    paginated_response_data: dict[str, Any] = get_paginated_response_data(
         records,
         pagination.limit,
-        formatted_cursor,
-        has_more,
+        "created_at",
     )
 
-    return data
+    return paginated_response_data
 
 
 @router.get(

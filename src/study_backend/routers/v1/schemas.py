@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, TypeAlias
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator
 
 ValidColumnName: TypeAlias = Annotated[  # noqa: UP040
     str,
@@ -40,51 +40,48 @@ class InputSelectCols(BaseModel):
 
 
 class InputTradeEnriched(BaseModel):
-    """Payload for get_trades_enriched"""
+    """Query parameters for get_trades_enriched."""
 
-    select_cols_per_table: list[list[str]] = Field(
+    trades_to_select_cols: list[str] = Field(
         ...,
         min_length=1,
         max_length=63,
-        description="List of direction values to filter for a table.",
+        description="Columns to select from the trades table (must include created_at).",
     )
-
-    direction_filter_values: list[str] = Field(
-        ...,
+    products_to_select_cols: list[str] = Field(
+        default_factory=list,
+        max_length=63,
+        description="Columns to select from the products table.",
+    )
+    counterparty_to_select_cols: list[str] = Field(
+        default_factory=list,
+        max_length=63,
+        description="Columns to select from the counterparties table.",
+    )
+    direction_filter_values: list[str] | None = Field(
+        default=None,
         min_length=1,
         max_length=63,
-        description="List of direction values to filter for a table.",
+        description="List of direction values to filter trades by.",
+    )
+    counterparty_id_filter_values: list[int] | None = Field(
+        default=None,
+        min_length=1,
+        description="List of counterparty IDs to filter trades by.",
     )
 
-    counterparty_id_filter_values: list[int] = Field(
-        ..., description="List of ids to filter enriched trades query for."
+    @field_validator(
+        "trades_to_select_cols",
+        "products_to_select_cols",
+        "counterparty_to_select_cols",
+        "direction_filter_values",
+        "counterparty_id_filter_values",
     )
-
-    @field_validator("select_cols")
     @classmethod
-    def prevent_duplicate_columns_names_per_table(cls, values: list[list[str]]) -> list[list[str]]:
-        for value in values:
-            if len(value) != len(set(value)):
-                error_msg: str = (
-                    "Duplicate column names for a single table are not allowed in the request."
-                )
-                raise ValueError(error_msg)
-        return values
-
-    @field_validator("direction_filter_values")
-    @classmethod
-    def prevent_direction_filter_duplicates(cls, values: list[str]) -> list[str]:
-        if len(values) != len(set(values)):
-            error_msg: str = "Duplicate direction filter values are not allowed in the request."
-            raise ValueError(error_msg)
-        return values
-
-    @field_validator("counterparty_id_filter_values")
-    @classmethod
-    def prevent_counterparty_id_duplicates(cls, values: list[str]) -> list[str]:
-        if len(values) != len(set(values)):
-            error_msg: str = (
-                "Duplicate counterparty id filter values are not allowed in the request."
-            )
+    def prevent_duplicates(
+        cls, values: list[str] | list[int] | None, info: ValidationInfo
+    ) -> list[str] | list[int] | None:
+        if values is not None and len(values) != len(set(values)):
+            error_msg: str = f"Duplicate values are not allowed for '{info.field_name}'."
             raise ValueError(error_msg)
         return values

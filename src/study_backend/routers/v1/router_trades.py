@@ -3,14 +3,13 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from fastapi.responses import Response
 
 from study_backend.dependencies import limiter
 from study_backend.routers.v1.auth.dependencies import get_current_active_user
 from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_service
 from study_backend.routers.v1.queries import QueryService
-from study_backend.routers.v1.queries_utils import get_data_for_response, get_formatted_cursor
+from study_backend.routers.v1.queries_utils import get_paginated_response_data
 from study_backend.routers.v1.schemas import (
     CursorPaginationParams,
     InputTradeEnriched,
@@ -21,9 +20,9 @@ router = APIRouter(tags=["Trades Records v1"])
 
 
 @router.get(
-    "/trades_records_enriched/{table_name}",
+    "/trades_records_enriched",
     status_code=status.HTTP_200_OK,
-    summary="Query a single table",
+    summary="Query trades records enriched.",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
     operation_id="get_trades_records_enriched",
     responses={
@@ -43,49 +42,38 @@ router = APIRouter(tags=["Trades Records v1"])
 @limiter.limit("60/minute")
 async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     request: Request,  # noqa: ARG001
-    response: Response,
-    dq_request: Annotated[InputTradeEnriched, Query()],
+    db_request: Annotated[InputTradeEnriched, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
-    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa: ARG001
 ) -> dict[str, Any]:
-    """Fetch specific columns from a single table dynamically.
+    """Fetch enriched trades records.
 
     Args:
         request (Request): The incoming HTTP request.
         response (Response): The outgoing HTTP response.
-        db_request (InputSelectCols): The request payload containing selected columns.
+        db_request (InputTradeEnriched): The request payload.
         pagination (CursorPaginationParams): Pagination parameters for the query.
         service (QueryService): The query service instance.
         current_user (UserRecord): The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
-
-    Raises:
-        HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
     """
-    has_more: bool = False
-    for select_cols in dq_request.select_cols_per_table:
-        ensure_created_at_in_select_cols(select_cols, service)
+    ensure_created_at_in_select_cols(db_request.trades_to_select_cols, service)
 
     records: list[dict[str, Any]] = await service.get_trades_enriched(
-        select_cols=dq_request.select_cols_per_table,
-        direction_filter_values=dq_request.direction_filter_values,
-        counterparty_id_filter_values=dq_request.counterparty_id_filter_values,
+        trades_to_select_cols=db_request.trades_to_select_cols,
+        products_to_select_cols=db_request.products_to_select_cols,
+        counterparty_to_select_cols=db_request.counterparty_to_select_cols,
+        direction_filter_values=db_request.direction_filter_values,
+        counterparty_id_filter_values=db_request.counterparty_id_filter_values,
         limit=pagination.limit + 1,
         cursor=pagination.cursor,
     )
 
-    formatted_cursor: str | None = get_formatted_cursor(records, pagination.limit, has_more)
-
-    response.headers["Cache-Control"] = "private, no-store"
-
-    data: dict[str, Any] = get_data_for_response(
-        records,
-        pagination.limit,
-        formatted_cursor,
-        has_more,
+    paginated_response_data: dict[str, Any] = get_paginated_response_data(
+        records, pagination.limit, "trades_created_at"
     )
 
-    return data
+    return paginated_response_data
