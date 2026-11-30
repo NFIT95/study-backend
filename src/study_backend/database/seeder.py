@@ -10,20 +10,18 @@ import sqlalchemy as sa
 from pwdlib import PasswordHash
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from study_backend.configs import settings
 from study_backend.database.configs import CSVS_LOAD_ORDER, DATA_TYPE_CONVERTERS
+from study_backend.database.engine import DbEngine
 
 
 class DatabaseSeeder:  # pylint: disable=too-few-public-methods
     """Idempotently loads CSV seed files into PostgreSQL in FK-safe order."""
 
-    def __init__(  # pylint: disable=dangerous-default-value
+    def __init__(  # pylint: disable=dangerous-default-value, too-many-positional-arguments
         self,
         connection: Connection,
         data_dir: Path,
-        *,
         schema: str = "oltp",
         csvs_load_order: tuple[tuple[str, str, str], ...] = CSVS_LOAD_ORDER,
         data_type_converters: dict[type, Callable[[str], Any]] = DATA_TYPE_CONVERTERS,
@@ -171,22 +169,28 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
 async def main() -> None:
     """Run the database seeder as an async CLI or container startup entrypoint.
 
-    Creates an async SQLAlchemy engine from application settings, runs the synchronous
-    DatabaseSeeder inside a transaction via `run_sync`, and disposes of the engine
-    upon completion.
+    Initializes the shared async database engine via DbEngine, runs the synchronous
+    DatabaseSeeder inside a transaction via `run_sync`, and guarantees engine
+    disposal on exit.
     """
     data_dir = Path(__file__).resolve().parents[3] / "data"
-    engine = create_async_engine(str(settings.database_url))
+    db_engine = DbEngine()
+    db_engine.initialize_db_async_engine()
 
-    async with engine.begin() as conn:
-        await conn.run_sync(
-            lambda sync_conn: DatabaseSeeder(
-                connection=sync_conn,
-                data_dir=data_dir,
-            ).seed_db()
-        )
+    if db_engine.async_db_engine is None:
+        error_msg: str = "Async database engine failed to initialize."
+        raise RuntimeError(error_msg)
 
-    await engine.dispose()
+    try:
+        async with db_engine.async_db_engine.begin() as conn:
+            await conn.run_sync(
+                lambda sync_conn: DatabaseSeeder(
+                    connection=sync_conn,
+                    data_dir=data_dir,
+                ).seed_db()
+            )
+    finally:
+        await db_engine.shut_db_async_engine_down()
 
 
 if __name__ == "__main__":
