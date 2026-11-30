@@ -9,6 +9,7 @@ from logging.config import fileConfig
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.schema import CreateSchema
 
 import study_backend.database.auth_models.users
 import study_backend.database.models.logistics
