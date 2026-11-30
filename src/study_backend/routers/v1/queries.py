@@ -8,11 +8,13 @@ from typing import Any
 import orjson
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import MetaData, Table, select
+from sqlalchemy import Column, MetaData, Table, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from study_backend.exceptions import ResourceNotFoundError
 from study_backend.policies import db_retry_policy
 from study_backend.routers.v1.queries_utils import (
+    check_for_redis_cache_hit,
     generate_cache_key,
     set_orjson_dtype_default,
     write_to_redis_cache,
@@ -43,10 +45,10 @@ class QueryMetadataInputsChecker:
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     def check_if_tables_are_in_metadata(self) -> None:
-        """Check whether table_names are in the SQLAlchemy metadata registry!
+        """Check whether table_names are in the SQLAlchemy metadata registry.
 
         Raises:
-            ValueError: if a table_name is not in SQLAlchemy metadata registry.
+            ResourceNotFoundError: If a table_name is not in the SQLAlchemy metadata registry.
         """
         for table_name in self.table_names:
             if table_name not in self.metadata.tables:
@@ -54,19 +56,18 @@ class QueryMetadataInputsChecker:
                 error_msg: str = (
                     f"Table '{table_name}' not found. Available tables are {available_tables}"
                 )
-                self.logger.error(error_msg)
-                raise ValueError(error_msg)
+                raise ResourceNotFoundError(error_msg)
 
     def check_if_select_cols_are_in_table(self) -> None:
         """Check whether select_cols columns are in table_name table!
 
         Raises:
-            ValueError: if a column is not in table_name table.
+            ResourceNotFoundError: If a table_name is not in the SQLAlchemy metadata registry.
         """
         if len(self.table_names) != len(self.select_cols):
             error_msg: str = "table_names and select_cols MUST have the same length!"
             self.logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ResourceNotFoundError(error_msg)
 
         for table_name, select_cols_list in zip(self.table_names, self.select_cols):
             table: Table = self.metadata.tables[table_name]
@@ -80,7 +81,7 @@ class QueryMetadataInputsChecker:
                     f"Invalid columns requested for table '{table_name}': {', '.join(invalid_cols)}"
                 )
                 self.logger.error(error_msg)
-                raise ValueError(error_msg)
+                raise ResourceNotFoundError(error_msg)
 
     def check_query_metadata_inputs(self) -> None:
         """Check query metadata inputs!"""
@@ -159,7 +160,10 @@ class QueryService:
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
             await write_to_redis_cache(
-                serialized_records, cache_key, self.redis_client, table_name, self.logger
+                serialized_records,
+                cache_key,
+                self.redis_client,
+                self.logger,
             )
         except TypeError as e:
             self.logger.warning("Failed to serialize records for Redis cache: %s", e)
@@ -184,7 +188,7 @@ class QueryService:
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
         table: Table = self.metadata.tables[table_name]
-        cols_to_select = [table.c[col_to_select] for col_to_select in select_cols]
+        cols_to_select: list[Column] = [table.c[col_to_select] for col_to_select in select_cols]
         query = select(*cols_to_select)
 
         if cursor is not None:
@@ -197,106 +201,74 @@ class QueryService:
 
         self.logger.info("SUCCESS: retrieved data from %s", table_name)
 
-    # @db_retry_policy
-    # async def get_transport_asset_enriched(
-    #     self,
-    #     select_cols: list[list[str]],
-    #     registration_number_filter_values: list[str] | None = None,
-    #     created_at_filter_values: list[str] | None = None,
-    # ) -> Sequence[RowMapping]:
-    #     """Get relevant records from transport asset joined to transport mode!
+    @db_retry_policy
+    async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments, too-many-locals
+        self,
+        select_cols: list[str],
+        direction_filter_values: list[str] | None = None,
+        counterparty_id_filter_values: list[int] | None = None,
+        limit: int = 1000,
+        cursor: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """Get relevant records from trades joined to products and counterparties!
 
-    #     Args:
-    #         select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
-    #         registration_number_filter_values (list[str]): values of registration_number to filter for.
-    #         created_at_filter_values (list[str]): values of created_at to filter for.
+        Args:
+            select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
+            direction_filter_values (list[str]): values of trade direction to filter for.
+            counterparty_id_filter_values (list[int]): values of counterparty_id to filter for.
 
-    #     Returns:
-    #         records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
-    #     """
-    #     cols_to_select: list[Column] = []
-    #     table_names: list[str] = ["transport_modes", "transport_assets"]
-    #     query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
-    #         self.metadata, table_names, select_cols
-    #     )
-    #     query_metadata_inputs_checker.check_query_metadata_inputs()
-    #     transport_modes_table: Table = self.metadata.tables["transport_modes"]
-    #     transport_assets_table: Table = self.metadata.tables["transport_assets"]
+        Returns:
+            records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
+        """
+        cache_key: str = generate_cache_key(
+            select_cols, limit, cursor, "oltp.trades_oltp.products_oltp.counterparties"
+        )
+        cols_to_select: list[Column] = []
+        trades_table: Table = self.metadata.tables["oltp.trades"]
+        products_table: Table = self.metadata.tables["oltp.products"]
+        counterparties_table: Table = self.metadata.tables["oltp.counterparties"]
 
-    #     for table, list_of_select_cols in zip(
-    #         [transport_modes_table, transport_assets_table], select_cols
-    #     ):
-    #         cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+        await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
 
-    #     asset_mode_join = transport_assets_table.join(
-    #         transport_modes_table,
-    #         transport_assets_table.c.transport_mode_id == transport_modes_table.c.id,
-    #     )
-    #     query = select(*cols_to_select).select_from(asset_mode_join)
+        for table, list_of_select_cols in zip(
+            [trades_table, products_table, counterparties_table], select_cols
+        ):
+            cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
 
-    #     if registration_number_filter_values:
-    #         query = query.where(
-    #             transport_assets_table.c.registration_number.in_(registration_number_filter_values)
-    #         )
+        trade_joins = trades_table.join(
+            products_table,
+            trades_table.c.product_id == products_table.c.id,
+        ).join(
+            counterparties_table,
+            trades_table.c.counterparty_id == counterparties_table.c.id,
+        )
 
-    #     if created_at_filter_values:
-    #         query = query.where(transport_assets_table.c.created_at.in_(created_at_filter_values))
+        query = select(*cols_to_select).select_from(trade_joins)
 
-    #     records = await self.connection.execute(query)
-    #     self.logger.info("SUCCESS: retrieved transport asset enriched data")
-    #     return records.mappings().all()
+        if cursor is not None:
+            query = query.where(trades_table.c.created_at > cursor)
 
-    # @db_retry_policy
-    # async def get_trades_enriched(
-    #     self,
-    #     select_cols: list[list[str]],
-    #     direction_filter_values: list[str] | None = None,
-    #     counterparty_id_filter_values: list[int] | None = None,
-    # ) -> Sequence[RowMapping]:
-    #     """Get relevant records from trades joined to products and counterparties!
+        if direction_filter_values:
+            query = query.where(trades_table.c.direction.in_(direction_filter_values))
 
-    #     Args:
-    #         select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
-    #         direction_filter_values (list[str]): values of trade direction to filter for.
-    #         counterparty_id_filter_values (list[int]): values of counterparty_id to filter for.
+        if counterparty_id_filter_values:
+            query = query.where(trades_table.c.counterparty_id.in_(counterparty_id_filter_values))
 
-    #     Returns:
-    #         records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
-    #     """
-    #     cols_to_select: list[Column] = []
-    #     table_names: list[str] = ["trades", "products", "counterparties"]
-    #     query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
-    #         self.metadata, table_names, select_cols
-    #     )
-    #     query_metadata_inputs_checker.check_query_metadata_inputs()
-    #     trades_table: Table = self.metadata.tables["trades"]
-    #     products_table: Table = self.metadata.tables["products"]
-    #     counterparties_table: Table = self.metadata.tables["counterparties"]
+        query = query.order_by(trades_table.c.created_at.asc()).limit(limit)
 
-    #     for table, list_of_select_cols in zip(
-    #         [trades_table, products_table, counterparties_table], select_cols
-    #     ):
-    #         cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+        all_records = await self.connection.execute(query)
+        records = [dict(row) for row in all_records.mappings().all()]
+        self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
-    #     trade_joins = trades_table.join(
-    #         products_table,
-    #         trades_table.c.product_id == products_table.c.id,
-    #     ).join(
-    #         counterparties_table,
-    #         trades_table.c.counterparty_id == counterparties_table.c.id,
-    #     )
+        try:
+            serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
+            await write_to_redis_cache(
+                serialized_records, cache_key, self.redis_client, self.logger
+            )
+        except TypeError as e:
+            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
 
-    #     query = select(*cols_to_select).select_from(trade_joins)
-
-    #     if direction_filter_values:
-    #         query = query.where(trades_table.c.direction.in_(direction_filter_values))
-
-    #     if counterparty_id_filter_values:
-    #         query = query.where(trades_table.c.counterparty_id.in_(counterparty_id_filter_values))
-
-    #     records = await self.connection.execute(query)
-    #     self.logger.info("SUCCESS: retrieved trades enriched data")
-    #     return records.mappings().all()
+        return records
 
     # @db_retry_policy
     # async def get_deliveries_enriched(  # pylint: disable=too-many-locals

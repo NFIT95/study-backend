@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 import orjson
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -15,7 +15,7 @@ from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
 from study_backend.routers.v1.queries import QueryService
 from study_backend.routers.v1.queries_utils import set_orjson_dtype_default
-from study_backend.routers.v1.schemas import CursorPaginationParams, InputSingleTableQuery
+from study_backend.routers.v1.schemas import CursorPaginationParams, InputSelectCols
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
 router = APIRouter(tags=["Generic Records v1"])
@@ -55,7 +55,7 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
             examples=["products", "transport_assets"],
         ),
     ],
-    db_request: Annotated[InputSingleTableQuery, Query()],
+    db_request: Annotated[InputSelectCols, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
@@ -66,7 +66,7 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
         request (Request): The incoming HTTP request.
         response (Response): The outgoing HTTP response.
         table_name (str): The name of the database table to query.
-        db_request (InputSingleTableQuery): The request payload containing selected columns.
+        db_request (InputSelectCols): The request payload containing selected columns.
         pagination (CursorPaginationParams): Pagination parameters for the query.
         service (QueryService): The query service instance.
         current_user (UserRecord): The currently authenticated user.
@@ -82,52 +82,34 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     check_table_names(table_name, service)
     ensure_created_at_in_select_cols(db_request.select_cols, service)
 
-    try:
-        records = await service.get_all_records_from_one_table(
-            table_name=table_name,
-            select_cols=db_request.select_cols,
-            limit=pagination.limit + 1,
-            cursor=pagination.cursor,
-        )
+    records = await service.get_all_records_from_one_table(
+        table_name=table_name,
+        select_cols=db_request.select_cols,
+        limit=pagination.limit + 1,
+        cursor=pagination.cursor,
+    )
 
-        if len(records) > pagination.limit:
-            records = records[:-1]
-            has_more = True
+    if len(records) > pagination.limit:
+        records = records[:-1]
+        has_more = True
 
-        raw_next_cursor = records[-1]["created_at"] if has_more and len(records) > 0 else None
+    raw_next_cursor = records[-1]["created_at"] if has_more and len(records) > 0 else None
 
-        response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Cache-Control"] = "private, no-store"
 
-        if raw_next_cursor and isinstance(raw_next_cursor, datetime):
-            formatted_cursor = raw_next_cursor.isoformat()
-        else:
-            formatted_cursor = raw_next_cursor
+    if raw_next_cursor and isinstance(raw_next_cursor, datetime):
+        formatted_cursor = raw_next_cursor.isoformat()
+    else:
+        formatted_cursor = raw_next_cursor
 
-        return {
-            "data": records,
-            "metadata": {
-                "limit": pagination.limit,
-                "next_cursor": formatted_cursor,
-                "has_more": has_more,
-            },
-        }
-
-    except KeyError as e:
-        error_msg: str = "Table or column not found."
-        service.logger.warning(error_msg)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error_msg) from e
-
-    except ValueError as e:
-        service.logger.warning(str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-
-    except SQLAlchemyError as e:
-        log_msg: str = f"Database query failed: {e}"
-        service.logger.exception(log_msg)
-        error_msg: str = "An internal database error occurred."
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=error_msg
-        ) from e
+    return {
+        "data": records,
+        "metadata": {
+            "limit": pagination.limit,
+            "next_cursor": formatted_cursor,
+            "has_more": has_more,
+        },
+    }
 
 
 @router.get(
@@ -163,7 +145,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
             examples=["products", "transport_assets"],
         ),
     ],
-    db_request: Annotated[InputSingleTableQuery, Query()],
+    db_request: Annotated[InputSelectCols, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
     cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
@@ -173,7 +155,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
     Args:
         request (Request): The incoming HTTP request.
         table_name (str): The name of the database table to query.
-        db_request (InputSingleTableQuery): The request payload containing selected columns.
+        db_request (InputSelectCols): The request payload containing selected columns.
         service (QueryService): The query service instance.
         cursor_dt (datetime | None): The cursor timestamp for pagination.
         current_user (UserRecord): The currently authenticated user.

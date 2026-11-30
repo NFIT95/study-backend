@@ -18,12 +18,20 @@ from study_backend.utils import (
 
 setup_logging()
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from study_backend.dependencies import (
     get_auth_redis_cache_client,
     get_non_auth_redis_cache_client,
     lifespan,
     limiter,
 )
+from study_backend.exception_handlers import (
+    invalid_query_handler,
+    resource_not_found_handler,
+    sqlalchemy_error_handler,
+)
+from study_backend.exceptions import InvalidQueryError, ResourceNotFoundError
 from study_backend.middleware import CorrelationIdMiddleware
 from study_backend.routers.v1.auth.router import router as router_auth_v1
 from study_backend.routers.v1.router_generic import router as router_generic_v1
@@ -36,6 +44,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # py
 # middlewares are executed in reverse order of how they are added
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(CorrelationIdMiddleware)
+# regiser global HTTP error handling
+app.add_exception_handler(ResourceNotFoundError, resource_not_found_handler)
+app.add_exception_handler(InvalidQueryError, invalid_query_handler)
+app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
 
 logger = logging.getLogger(__name__)
 
