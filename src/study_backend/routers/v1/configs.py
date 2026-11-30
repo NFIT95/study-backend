@@ -1,15 +1,15 @@
 """Module to store API focused configs!"""
 
 ALLOWED_TABLES: tuple[str, ...] = (
-    "transport_modes",
-    "transport_assets",
-    "carriers",
-    "counterparties",
-    "locations",
-    "commodities",
-    "units_of_measure",
-    "products",
-    "trades",
-    "shipments",
-    "deliveries",
+    "oltp.transport_modes",
+    "oltp.transport_assets",
+    "oltp.carriers",
+    "oltp.counterparties",
+    "oltp.locations",
+    "oltp.commodities",
+    "oltp.units_of_measure",
+    "oltp.products",
+    "oltp.trades",
+    "oltp.shipments",
+    "oltp.deliveries",
 )
