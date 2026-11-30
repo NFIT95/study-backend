@@ -93,9 +93,7 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
             records = records[:-1]
             has_more = True
 
-        raw_next_cursor = (
-            records[-1][f"{table_name}_created_at"] if has_more and len(records) > 0 else None
-        )
+        raw_next_cursor = records[-1]["created_at"] if has_more and len(records) > 0 else None
 
         response.headers["Cache-Control"] = "private, no-store"
 
