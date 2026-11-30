@@ -4,7 +4,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from study_backend.configs import settings
+from study_backend.settings import settings
 
 
 class DbEngine:
