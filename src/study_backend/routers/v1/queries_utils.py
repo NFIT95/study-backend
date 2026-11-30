@@ -63,7 +63,7 @@ def get_paginated_response_data(
     limit: int,
     cursor_column_name: str = "created_at",
 ) -> dict[str, Any]:
-    """Set cache headers and build a cursor-paginated response payload."""
+    """Get a cursor-paginated response payload."""
     formatted_cursor: str | None = None
     if len(records) > limit:
         raw_next_cursor = records[limit - 1][cursor_column_name]
