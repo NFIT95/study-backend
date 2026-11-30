@@ -39,8 +39,15 @@ class InputSelectCols(BaseModel):
         return values
 
 
-class InputTradeEnrichFilterCols(BaseModel):
+class InputTradeEnriched(BaseModel):
     """Payload for get_trades_enriched"""
+
+    select_cols_per_table: list[list[str]] = Field(
+        ...,
+        min_length=1,
+        max_length=63,
+        description="List of direction values to filter for a table.",
+    )
 
     direction_filter_values: list[str] = Field(
         ...,
@@ -52,6 +59,17 @@ class InputTradeEnrichFilterCols(BaseModel):
     counterparty_id_filter_values: list[int] = Field(
         ..., description="List of ids to filter enriched trades query for."
     )
+
+    @field_validator("select_cols")
+    @classmethod
+    def prevent_duplicate_columns_names_per_table(cls, values: list[list[str]]) -> list[list[str]]:
+        for value in values:
+            if len(value) != len(set(value)):
+                error_msg: str = (
+                    "Duplicate column names for a single table are not allowed in the request."
+                )
+                raise ValueError(error_msg)
+        return values
 
     @field_validator("direction_filter_values")
     @classmethod

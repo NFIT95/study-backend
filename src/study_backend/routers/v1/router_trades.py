@@ -13,8 +13,7 @@ from study_backend.routers.v1.queries import QueryService
 from study_backend.routers.v1.queries_utils import get_data_for_response, get_formatted_cursor
 from study_backend.routers.v1.schemas import (
     CursorPaginationParams,
-    InputSelectCols,
-    InputTradeEnrichFilterCols,
+    InputTradeEnriched,
 )
 from study_backend.routers.v1.utils import ensure_created_at_in_select_cols
 
@@ -45,8 +44,7 @@ router = APIRouter(tags=["Trades Records v1"])
 async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     request: Request,  # noqa: ARG001
     response: Response,
-    db_request: Annotated[InputSelectCols, Query()],
-    dq_request_filters: Annotated[InputTradeEnrichFilterCols, Query()],
+    dq_request: Annotated[InputTradeEnriched, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
@@ -56,7 +54,6 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     Args:
         request (Request): The incoming HTTP request.
         response (Response): The outgoing HTTP response.
-        table_name (str): The name of the database table to query.
         db_request (InputSelectCols): The request payload containing selected columns.
         pagination (CursorPaginationParams): Pagination parameters for the query.
         service (QueryService): The query service instance.
@@ -69,12 +66,13 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
         HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
     """
     has_more: bool = False
-    ensure_created_at_in_select_cols(db_request.select_cols, service)
+    for select_cols in dq_request.select_cols_per_table:
+        ensure_created_at_in_select_cols(select_cols, service)
 
     records: list[dict[str, Any]] = await service.get_trades_enriched(
-        select_cols=db_request.select_cols,
-        direction_filter_values=dq_request_filters.direction_filter_values,
-        counterparty_id_filter_values=dq_request_filters.counterparty_id_filter_values,
+        select_cols=dq_request.select_cols_per_table,
+        direction_filter_values=dq_request.direction_filter_values,
+        counterparty_id_filter_values=dq_request.counterparty_id_filter_values,
         limit=pagination.limit + 1,
         cursor=pagination.cursor,
     )

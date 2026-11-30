@@ -204,7 +204,7 @@ class QueryService:
     @db_retry_policy
     async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments, too-many-locals
         self,
-        select_cols: list[str],
+        select_cols_per_table: list[str],
         direction_filter_values: list[str] | None = None,
         counterparty_id_filter_values: list[int] | None = None,
         limit: int = 1000,
@@ -220,8 +220,11 @@ class QueryService:
         Returns:
             records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
         """
+        select_cols_all_tables: list[str] = [
+            select_cols for select_cols in select_cols_per_table for select_col in select_cols
+        ]
         cache_key: str = generate_cache_key(
-            select_cols, limit, cursor, "oltp.trades_oltp.products_oltp.counterparties"
+            select_cols_all_tables, limit, cursor, "oltp.trades_oltp.products_oltp.counterparties"
         )
         cols_to_select: list[Column] = []
         trades_table: Table = self.metadata.tables["oltp.trades"]
@@ -230,10 +233,10 @@ class QueryService:
 
         await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
 
-        for table, list_of_select_cols in zip(
-            [trades_table, products_table, counterparties_table], select_cols
+        for table, select_cols in zip(
+            [trades_table, products_table, counterparties_table], select_cols_per_table
         ):
-            cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+            cols_to_select.extend([table.c[col_to_select] for col_to_select in select_cols])
 
         trade_joins = trades_table.join(
             products_table,
