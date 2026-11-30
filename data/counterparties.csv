@@ -1,0 +1,8 @@
+id,name,type,status
+1,North Sea Energy Corp,PRODUCER,ACTIVE
+2,Apex Global Commodities,TRADING_HOUSE,ACTIVE
+3,EuroRefining AG,REFINER,ACTIVE
+4,Thames Power & Gas Ltd,UTILITY,ACTIVE
+5,Pacific Maritime Fuels,TRADING_HOUSE,ACTIVE
+6,Atlantic Petrochemicals,REFINER,ACTIVE
+7,Meridian Resources Group,PRODUCER,SUSPENDED

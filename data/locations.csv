@@ -1,0 +1,9 @@
+id,name,region,capacity
+1,Port of Rotterdam,Europe,5000000.0
+2,Cushing Terminal,North America,9000000.0
+3,Port of Fujairah,Middle East,4500000.0
+4,Port of Singapore,Asia-Pacific,6200000.0
+5,Immingham Oil Terminal,Europe,1800000.0
+6,Houston Ship Channel,North America,7500000.0
+7,Antwerp Storage Hub,Europe,3200000.0
+8,Sabine Pass LNG Terminal,North America,4000000.0

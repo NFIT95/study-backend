@@ -1,0 +1,9 @@
+id,commodity_id,default_unit_id,name,grade_code,ticker
+1,1,1,Brent Crude,BRENT-NS,BRN
+2,1,1,West Texas Intermediate,WTI-CUSH,CL
+3,1,1,Dubai Fateh Crude,DUBAI-SR,DUB
+4,2,3,Henry Hub Natural Gas,HH-NG,NG
+5,2,3,Title Transfer Facility Gas,TTF-NL,TTF
+6,3,2,Ultra-Low Sulfur Diesel,ULSD-10PPM,GO
+7,3,2,Jet Fuel A-1,JET-A1,JETA
+8,4,3,Japan Korea Marker LNG,JKM-LNG,JKM

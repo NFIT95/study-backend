@@ -1,0 +1,9 @@
+id,transport_mode_id,name,registration_number,capacity
+1,1,MT North Star,IMO-9812341,750000.0
+2,1,MT Pacific Horizon,IMO-9845612,1000000.0
+3,1,LNG Arctic Spirit,IMO-9877103,174000.0
+4,2,North-West Europe Trunkline,PIPE-NWE-01,500000.0
+5,2,Cushing-Houston Connector,PIPE-US-04,600000.0
+6,3,EuroTank Express Unit 12,RAIL-EU-012,45000.0
+7,4,UK Road Tanker Fleet A,ROAD-UK-101,15000.0
+8,5,Rhine River Barge 07,BRG-NL-007,30000.0

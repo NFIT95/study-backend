@@ -1,0 +1,6 @@
+username,password,is_active
+admin@studybackend.dev,AdminPass123!,true
+trader.alice@studybackend.dev,TraderPass123!,true
+logistics.bob@studybackend.dev,LogisticsPass123!,true
+analyst.clara@studybackend.dev,AnalystPass123!,true
+inactive.dave@studybackend.dev,InactivePass123!,false
