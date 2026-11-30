@@ -14,6 +14,7 @@ from study_backend.routers.v1.auth.dependencies import get_current_active_user
 from study_backend.routers.v1.auth.schemas import UserRecord
 from study_backend.routers.v1.dependencies import get_query_cursor_from_header, get_query_service
 from study_backend.routers.v1.queries import QueryService
+from study_backend.routers.v1.queries_utils import set_orjson_dtype_default
 from study_backend.routers.v1.schemas import CursorPaginationParams, InputSingleTableQuery
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
@@ -197,7 +198,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                 cursor=cursor_dt,
             ):
                 if await request.is_disconnected():
-                    service.logger.info(f"Client disconnected. Halting stream for {table_name}.")
+                    service.logger.info("Client disconnected. Halting stream for %s.", table_name)
                     break
 
                 raw_cursor = row["created_at"]
@@ -206,7 +207,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                 )
 
                 row_cursor_bytes = formatted_cursor.encode("utf-8")
-                json_bytes = orjson.dumps(row)
+                json_bytes = orjson.dumps(row, default=set_orjson_dtype_default)
 
                 yield b"id: " + row_cursor_bytes + b"\ndata: " + json_bytes + b"\n\n"
 
