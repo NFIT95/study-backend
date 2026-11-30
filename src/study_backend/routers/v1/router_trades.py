@@ -22,11 +22,11 @@ router = APIRouter(tags=["Trades Records v1"])
 
 
 @router.get(
-    "/trades_records/{table_name}",
+    "/trades_records_enriched/{table_name}",
     status_code=status.HTTP_200_OK,
     summary="Query a single table",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
-    operation_id="get_generic_table_records",
+    operation_id="get_trades_records_enriched",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
