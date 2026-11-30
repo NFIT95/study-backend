@@ -12,32 +12,59 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from study_backend.configs import metadata, settings
+from study_backend.configs import settings
 from study_backend.database.configs import CSVS_LOAD_ORDER, DATA_TYPE_CONVERTERS
 
 
 class DatabaseSeeder:  # pylint: disable=too-few-public-methods
     """Idempotently loads CSV seed files into PostgreSQL in FK-safe order."""
 
-    def __init__(  # pylint: disable=too-many-positional-arguments, dangerous-default-value
+    def __init__(  # pylint: disable=dangerous-default-value
         self,
         connection: Connection,
-        db_seeding_metadata: sa.MetaData,
         data_dir: Path,
+        *,
         schema: str = "oltp",
         csvs_load_order: tuple[tuple[str, str, str], ...] = CSVS_LOAD_ORDER,
         data_type_converters: dict[type, Callable[[str], Any]] = DATA_TYPE_CONVERTERS,
     ) -> None:
+        """Initialize the database seeder.
+
+        Args:
+            connection: Synchronous SQLAlchemy database connection.
+            data_dir: Path to the directory containing CSV seed files.
+            schema: Target PostgreSQL schema name. Defaults to "oltp".
+            csvs_load_order: Ordered tuple of (table_name, csv_filename, conflict_column)
+                entries defining foreign-key-safe load order.
+            data_type_converters: Mapping of Python types to callables used to coerce
+                raw CSV string values.
+        """
         self.connection = connection
-        self.metadata = db_seeding_metadata
         self.data_dir = data_dir
         self.schema = schema
         self.password_hash = PasswordHash.recommended()
         self.csvs_load_order = csvs_load_order
         self.data_type_converters = data_type_converters
 
+    def _reflect_metadata(self) -> sa.MetaData:
+        """Reflect all table definitions directly from the target PostgreSQL schema.
+
+        Returns:
+            A populated SQLAlchemy MetaData object containing the reflected tables.
+        """
+        reflected = sa.MetaData()
+        reflected.reflect(bind=self.connection, schema=self.schema)
+        return reflected
+
     def _read_csv(self, csv_path: Path) -> list[dict[str, str]]:
-        """Read all rows from a CSV file as raw string dictionaries."""
+        """Read all rows from a CSV file as raw string dictionaries.
+
+        Args:
+            csv_path: Path to the CSV file to read.
+
+        Returns:
+            A list of dictionaries mapping column headers to raw string values.
+        """
         with csv_path.open(newline="", encoding="utf-8") as f:
             return list(csv.DictReader(f))
 
@@ -47,7 +74,16 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
         table_name: str,
         raw_rows: list[dict[str, str]],
     ) -> list[dict[str, Any]]:
-        """Hash user passwords and coerce CSV string values to SQLAlchemy column types."""
+        """Hash user passwords and coerce CSV string values to SQLAlchemy column types.
+
+        Args:
+            table: Reflected SQLAlchemy Table object for the target table.
+            table_name: Unqualified name of the target table.
+            raw_rows: Raw row dictionaries read from the CSV file.
+
+        Returns:
+            A list of row dictionaries with values converted to their target Python types.
+        """
         prepared_rows: list[dict[str, Any]] = []
 
         for raw in raw_rows:
@@ -76,12 +112,22 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
         rows: list[dict[str, Any]],
         conflict_col: str,
     ) -> None:
-        """Insert rows idempotently using PostgreSQL ON CONFLICT DO NOTHING."""
+        """Insert rows idempotently using PostgreSQL ON CONFLICT DO NOTHING.
+
+        Args:
+            table: Reflected SQLAlchemy Table object to insert into.
+            rows: Prepared row dictionaries ready for insertion.
+            conflict_col: Column name used to detect duplicate rows on conflict.
+        """
         stmt = pg_insert(table).values(rows).on_conflict_do_nothing(index_elements=[conflict_col])
         self.connection.execute(stmt)
 
     def _sync_sequence(self, table_name: str) -> None:
-        """Advance PostgreSQL's primary-key sequence past the highest seeded ID."""
+        """Advance PostgreSQL's primary-key sequence past the highest seeded ID.
+
+        Args:
+            table_name: Unqualified name of the table whose ID sequence should be synced.
+        """
         fq_table = f"{self.schema}.{table_name}"
         self.connection.execute(
             sa.text(
@@ -97,7 +143,14 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
         )
 
     def seed_db(self) -> None:
-        """Orchestrate loading, transforming, inserting, and syncing all seed CSVs."""
+        """Orchestrate reflecting, loading, transforming, inserting, and syncing all CSVs.
+
+        Reflects the target PostgreSQL schema once, then iterates through the configured
+        CSV load order to read, transform, and idempotently insert rows while syncing
+        primary-key sequences for tables with explicit IDs.
+        """
+        db_metadata = self._reflect_metadata()
+
         for table_name, filename, conflict_col in self.csvs_load_order:
             csv_path = self.data_dir / filename
             if not csv_path.exists():
@@ -107,7 +160,7 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
             if not raw_rows:
                 continue
 
-            table = self.metadata.tables[f"{self.schema}.{table_name}"]
+            table = db_metadata.tables[f"{self.schema}.{table_name}"]
             rows = self._transform_rows(table, table_name, raw_rows)
             self._insert_rows(table, rows, conflict_col)
 
@@ -116,6 +169,12 @@ class DatabaseSeeder:  # pylint: disable=too-few-public-methods
 
 
 async def main() -> None:
+    """Run the database seeder as an async CLI or container startup entrypoint.
+
+    Creates an async SQLAlchemy engine from application settings, runs the synchronous
+    DatabaseSeeder inside a transaction via `run_sync`, and disposes of the engine
+    upon completion.
+    """
     data_dir = Path(__file__).resolve().parents[3] / "data"
     engine = create_async_engine(str(settings.database_url))
 
@@ -123,7 +182,6 @@ async def main() -> None:
         await conn.run_sync(
             lambda sync_conn: DatabaseSeeder(
                 connection=sync_conn,
-                db_seeding_metadata=metadata,
                 data_dir=data_dir,
             ).seed_db()
         )
