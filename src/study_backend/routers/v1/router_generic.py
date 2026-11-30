@@ -164,7 +164,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
             examples=["products", "transport_assets"],
         ),
     ],
-    db_request: Annotated[InputSingleTableQuery, Depends()],
+    db_request: Annotated[InputSingleTableQuery, Query()],
     service: Annotated[QueryService, Depends(get_query_service)],
     cursor_dt: Annotated[datetime | None, Depends(get_query_cursor_from_header)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa ARG001
