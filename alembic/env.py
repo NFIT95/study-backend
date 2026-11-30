@@ -5,7 +5,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import asyncio
 import logging
-from logging.config import fileConfig
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -20,7 +19,6 @@ from alembic import context
 from study_backend.configs import metadata, settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
-logger = logging.getLogger("alembic.env")
 
 
 def run_migrations_offline() -> None:
