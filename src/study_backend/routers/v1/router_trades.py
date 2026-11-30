@@ -60,6 +60,7 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
     """
+    # created_at is necessary for trades columns only
     ensure_created_at_in_select_cols(db_request.trades_to_select_cols, service)
 
     records: list[dict[str, Any]] = await service.get_trades_enriched(
