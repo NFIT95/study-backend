@@ -13,8 +13,8 @@ from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from study_backend.configs import settings
 from study_backend.database.engine import DbEngine
+from study_backend.settings import settings
 
 db_engine: DbEngine = DbEngine()
 

@@ -10,11 +10,11 @@ from fastapi.security import OAuth2PasswordBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.configs import auth_settings
 from study_backend.database.registry import metadata
 from study_backend.dependencies import get_auth_redis_cache_client, get_db_connection
 from study_backend.routers.v1.auth.queries import AuthQueryService
 from study_backend.routers.v1.auth.schemas import TokenData, UserRecord
+from study_backend.settings import auth_settings
 
 logger: logging.Logger = logging.getLogger(__name__)
 

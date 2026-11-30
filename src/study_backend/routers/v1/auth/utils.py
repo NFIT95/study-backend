@@ -7,8 +7,8 @@ from uuid import UUID
 
 import jwt
 
-from study_backend.configs import auth_settings
 from study_backend.routers.v1.auth.configs import DUMMY_HASH, password_hash
+from study_backend.settings import auth_settings
 
 
 def verify_password(plain_password: str, hashed_password: str | None) -> bool:
