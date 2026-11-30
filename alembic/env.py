@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import asyncio
 import logging
+from typing import Any
 
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -20,6 +21,21 @@ from study_backend.configs import metadata, settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
 
+PARTITION_PREFIXES = ("trades_", "shipments_", "deliveries_")
+
+
+def include_object(
+    _object: Any,
+    name: str | None,
+    type_: str,
+    reflected: bool,
+    _compare_to: Any,
+) -> bool:
+    """Ignore reflected child partitions so autogenerate never drops them."""
+    if type_ == "table" and reflected and name and name.startswith(PARTITION_PREFIXES):
+        return False
+    return True
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
@@ -30,6 +46,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         include_schemas=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -42,6 +59,7 @@ def do_run_migrations(connection) -> None:
         connection=connection,
         target_metadata=metadata,
         include_schemas=True,
+        include_object=include_object,
     )
 
     schemas = {table.schema for table in metadata.tables.values() if table.schema}
