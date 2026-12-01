@@ -21,7 +21,7 @@ services:
     container_name: study_backend_api
     environment:
       - PYTHONPATH=/app/src
-      - DATABASE_URL=postgresql+asyncpg://fastapi_app:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - DATABASE_URL=postgresql+asyncpg://fastapi_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB}
       - AUTH_REDIS_CACHE_URL=rediss://cache_client:${REDIS_CACHE_PASSWORD}@redis:6379/0
       - NON_AUTH_REDIS_CACHE_URL=rediss://cache_client:${REDIS_CACHE_PASSWORD}@redis:6379/1
       - RATE_LIMIT_REDIS_CACHE_URL=rediss://rate_limiter:${REDIS_RATE_LIMIT_PASSWORD}@redis:6379/2
@@ -61,7 +61,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
     configs:
       - source: pg_init_roles
-        target: /docker-entrypoint-initdb.d/01-init-roles.sh
+        target: /docker-entrypoint-initdb.d/init_roles_postgres_db.sh
         mode: 0555
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]

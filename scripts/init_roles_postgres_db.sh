@@ -37,7 +37,7 @@ psql -v ON_ERROR_STOP=1 \
         GRANT INSERT, UPDATE, DELETE ON TABLES TO oltp_readwrite;
 
     ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator IN SCHEMA oltp
-        GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA oltp TO oltp_readwrite;
+        GRANT USAGE, SELECT ON SEQUENCES TO oltp_readwrite;
 
     -- create API server LOGIN account
     CREATE ROLE fastapi_app LOGIN PASSWORD :'app_pass' CONNECTION LIMIT 20;
