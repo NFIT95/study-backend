@@ -1,9 +1,11 @@
 """Module to store Pydantic models for API endpoints!"""
 
 from datetime import datetime
-from typing import Annotated, TypeAlias
+from typing import Annotated, Any, TypeAlias
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator
+
+from study_backend.routers.v1.configs import PROTECTED_COLUMNS_FOR_INSERT
 
 ValidColumnName: TypeAlias = Annotated[  # noqa: UP040
     str,
@@ -153,3 +155,35 @@ class InputDeliveryEnriched(BaseModel):
             error_msg: str = "Duplicate filter values are not allowed."
             raise ValueError(error_msg)
         return cleaned
+
+
+class InputInsertRecords(BaseModel):
+    """Request body for inserting one or more records into a table."""
+
+    records: list[dict[str, Any]] = Field(
+        min_length=1,
+        max_length=1000,
+        description="List of records to insert. All records must share the same column keys.",
+        examples=[[{"name": "Widget A", "price": 19.99}]],
+    )
+
+    @field_validator("records")
+    @classmethod
+    def validate_records(cls, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Ensure records are non-empty, exclude protected columns, and share identical keys."""
+        if any(not record for record in records):
+            error_msg: str = "Each record must contain at least one column."
+            raise ValueError(error_msg)
+
+        expected_keys: set[str] = set(records[0].keys())
+        forbidden_cols: set[str] = expected_keys & PROTECTED_COLUMNS_FOR_INSERT
+        if forbidden_cols:
+            sorted_cols: str = ", ".join(sorted(forbidden_cols))
+            error_msg: str = f"Cannot manually set server-managed columns: {sorted_cols}."
+            raise ValueError(error_msg)
+
+        if any(set(record.keys()) != expected_keys for record in records[1:]):
+            error_msg: str = "All records in a batch must have the exact same keys."
+            raise ValueError(error_msg)
+
+        return records

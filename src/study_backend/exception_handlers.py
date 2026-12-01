@@ -64,3 +64,35 @@ async def sqlalchemy_error_handler(request: Request, exc: Exception) -> JSONResp
             "correlation_id": correlation_id,
         },
     )
+
+
+async def record_conflict_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return 409 for database unique or foreign-key constraint violations."""
+    correlation_id = _get_correlation_id(request)
+    logger.warning(
+        "[%s] Record conflict on %s %s: %s",
+        correlation_id,
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={"detail": str(exc), "correlation_id": correlation_id},
+    )
+
+
+async def invalid_record_data_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return 400 for invalid record column types or value formats."""
+    correlation_id = _get_correlation_id(request)
+    logger.warning(
+        "[%s] Invalid record data on %s %s: %s",
+        correlation_id,
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={"detail": str(exc), "correlation_id": correlation_id},
+    )

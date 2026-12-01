@@ -7,10 +7,15 @@ from typing import Any
 
 import orjson
 from redis.asyncio import Redis
-from sqlalchemy import Column, ColumnElement, MetaData, Table, select
+from sqlalchemy import Column, ColumnElement, MetaData, Table, insert, select
+from sqlalchemy.exc import DataError, IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.exceptions import ResourceNotFoundError
+from study_backend.exceptions import (
+    InvalidRecordDataError,
+    RecordConflictError,
+    ResourceNotFoundError,
+)
 from study_backend.policies import db_retry_policy
 from study_backend.routers.v1.queries_utils import (
     check_for_redis_cache_hit,
@@ -394,3 +399,45 @@ class QueryService:
             self.logger.warning("Failed to serialize records for Redis cache: %s", e)
 
         return records
+
+    async def insert_records_into_table(
+        self,
+        table_name: str,
+        records: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Insert one or more records into a single table and return the created rows.
+
+        Args:
+            table_name (str): Target database table name.
+            records (list[dict[str, Any]]): Records to insert.
+
+        Returns:
+            list[dict[str, Any]]: Inserted records as plain dictionaries.
+        """
+        input_cols: list[str] = list(records[0].keys())
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
+            self.metadata, [table_name], [input_cols]
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+
+        table: Table = self.metadata.tables[table_name]
+        stmt = insert(table).values(records).returning(table)
+
+        try:
+            result = await self.connection.execute(stmt)
+            await self.connection.commit()
+        except IntegrityError as err:
+            await self.connection.rollback()
+            self.logger.warning("IntegrityError inserting into %s: %s", table_name, err)
+            error_msg: str = f"Insert into '{table_name}' violated a database constraint."
+            raise RecordConflictError(error_msg) from err
+        except (DataError, StatementError) as err:
+            await self.connection.rollback()
+            self.logger.warning("DataError inserting into %s: %s", table_name, err)
+            error_msg: str = f"Invalid column data type or value format for '{table_name}'."
+            raise InvalidRecordDataError(error_msg) from err
+
+        inserted_records: list[dict[str, Any]] = get_records_from_result(result)
+        self.logger.info("INSERT: added %d record(s) into %s", len(inserted_records), table_name)
+
+        return inserted_records

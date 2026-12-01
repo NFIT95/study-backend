@@ -7,3 +7,11 @@ class ResourceNotFoundError(Exception):
 
 class InvalidQueryError(Exception):
     """Raised when query parameters fail domain validation."""
+
+
+class RecordConflictError(Exception):
+    """Raised when an insert violates a unique or foreign-key constraint."""
+
+
+class InvalidRecordDataError(Exception):
+    """Raised when record values fail type binding or data constraints."""

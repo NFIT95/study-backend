@@ -18,7 +18,11 @@ from study_backend.routers.v1.queries_utils import (
     get_paginated_response_data,
     set_orjson_dtype_default,
 )
-from study_backend.routers.v1.schemas import CursorPaginationParams, InputSelectCols
+from study_backend.routers.v1.schemas import (
+    CursorPaginationParams,
+    InputInsertRecords,
+    InputSelectCols,
+)
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
 
 router = APIRouter(tags=["Generic Records v1"])
@@ -204,3 +208,72 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post(
+    "/records/{table_name}",
+    status_code=status.HTTP_201_CREATED,
+    summary="Insert records into a single table",
+    response_description="A JSON object containing the newly created records.",
+    operation_id="create_generic_table_records",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "description": "Invalid payload, unknown column, or invalid column data type."
+        },
+        status.HTTP_401_UNAUTHORIZED: {"description": "Invalid or expired token."},
+        status.HTTP_403_FORBIDDEN: {"description": "User account is inactive."},
+        status.HTTP_404_NOT_FOUND: {
+            "description": "The requested table or column does not exist in the schema."
+        },
+        status.HTTP_409_CONFLICT: {
+            "description": "Record violates a unique or foreign-key constraint."
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "description": "Internal database execution error."
+        },
+    },
+)
+@limiter.limit("30/minute")
+async def create_single_table_records(  # pylint: disable=too-many-positional-arguments
+    request: Request,  # noqa: ARG001
+    table_name: Annotated[
+        str,
+        Path(
+            title="Database Table Name",
+            description="The exact name of the database table to insert records into.",
+            min_length=2,
+            max_length=63,
+            examples=["products", "transport_assets"],
+        ),
+    ],
+    payload: InputInsertRecords,
+    service: Annotated[QueryService, Depends(get_query_service)],
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa: ARG001
+) -> dict[str, Any]:
+    """Insert one or more records into a single table dynamically.
+
+    Args:
+        request (Request): The incoming HTTP request.
+        table_name (str): The name of the database table to insert into.
+        payload (InputInsertRecords): The request body containing records to insert.
+        service (QueryService): The query service instance.
+        current_user (UserRecord): The currently authenticated user.
+
+    Returns:
+        dict[str, Any]: A dictionary containing the inserted records and metadata.
+    """
+    check_table_names(table_name, service)
+
+    inserted_records: list[dict[str, Any]] = await service.insert_records_into_table(
+        table_name=table_name,
+        records=payload.records,
+    )
+
+    response_data: dict[str, Any] = {
+        "data": inserted_records,
+        "metadata": {
+            "inserted_count": len(inserted_records),
+        },
+    }
+
+    return response_data

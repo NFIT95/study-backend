@@ -13,3 +13,5 @@ ALLOWED_TABLES: tuple[str, ...] = (
     "oltp.shipments",
     "oltp.deliveries",
 )
+
+PROTECTED_COLUMNS_FOR_INSERT: frozenset[str] = frozenset({"id", "created_at", "updated_at"})
