@@ -26,4 +26,4 @@ COPY src/ ./src/
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && python -m study_backend.database.seeder && exec uvicorn study_backend.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m study_backend.database.seeder && exec uvicorn study_backend.main:app --host 0.0.0.0 --port 8000"]
