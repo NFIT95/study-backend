@@ -85,3 +85,71 @@ class InputTradeEnriched(BaseModel):
             error_msg: str = f"Duplicate values are not allowed for '{info.field_name}'."
             raise ValueError(error_msg)
         return values
+
+
+class InputDeliveryEnriched(BaseModel):
+    """Query parameters for fetching enriched delivery records."""
+
+    deliveries_to_select_cols: list[str] = Field(
+        min_length=1,
+        description="Columns to select from the deliveries table.",
+        examples=[["id", "status", "delivery_date", "created_at"]],
+    )
+    trades_to_select_cols: list[str] = Field(
+        min_length=1,
+        description="Columns to select from the trades table.",
+        examples=[["id", "direction"]],
+    )
+    locations_to_select_cols: list[str] = Field(
+        min_length=1,
+        description="Columns to select from the locations table.",
+        examples=[["id", "name"]],
+    )
+    shipments_to_select_cols: list[str] = Field(
+        min_length=1,
+        description="Columns to select from the shipments table.",
+        examples=[["id", "status"]],
+    )
+    status_filter_values: list[str] | None = Field(
+        default=None,
+        description="Optional delivery status values to filter by.",
+        examples=[["delivered", "in_transit"]],
+    )
+    delivery_date_filter_values: list[str] | None = Field(
+        default=None,
+        description="Optional delivery dates to filter by.",
+        examples=[["2026-01-15"]],
+    )
+
+    @field_validator(
+        "deliveries_to_select_cols",
+        "trades_to_select_cols",
+        "locations_to_select_cols",
+        "shipments_to_select_cols",
+    )
+    @classmethod
+    def validate_select_cols(cls, cols: list[str]) -> list[str]:
+        """Ensure selected column names are non-empty and contain no duplicates."""
+        cleaned: list[str] = [col.strip() for col in cols]
+        if any(not col for col in cleaned):
+            error_msg: str = "Column names cannot be empty or whitespace."
+            raise ValueError(error_msg)
+        if len(cleaned) != len(set(cleaned)):
+            error_msg: str = "Duplicate column names are not allowed."
+            raise ValueError(error_msg)
+        return cleaned
+
+    @field_validator("status_filter_values", "delivery_date_filter_values")
+    @classmethod
+    def validate_filter_values(cls, values: list[str] | None) -> list[str] | None:
+        """Ensure optional filter lists are non-empty and contain no duplicates."""
+        if values is None:
+            return None
+        cleaned: list[str] = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            error_msg: str = "Filter values cannot be empty or whitespace."
+            raise ValueError(error_msg)
+        if len(cleaned) != len(set(cleaned)):
+            error_msg: str = "Duplicate filter values are not allowed."
+            raise ValueError(error_msg)
+        return cleaned
