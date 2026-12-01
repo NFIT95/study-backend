@@ -40,10 +40,7 @@ psql -v ON_ERROR_STOP=1 \
     ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator IN SCHEMA oltp
         GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA oltp TO oltp_readwrite;
 
-    -- create API server LOGIN accounts
+    -- create API server LOGIN account
     CREATE ROLE fastapi_app LOGIN PASSWORD :'app_pass' CONNECTION LIMIT 20;
     GRANT oltp_readwrite TO fastapi_app;
-
-    CREATE ROLE fastapi_readonly LOGIN PASSWORD :'readonly_pass' CONNECTION LIMIT 20;
-    GRANT oltp_readonly TO fastapi_readonly;
 EOSQL
