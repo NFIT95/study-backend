@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from sqlalchemy import pool
@@ -18,7 +19,6 @@ import study_backend.database.models.products
 import study_backend.database.models.transactions
 from alembic import context
 from study_backend.database.registry import metadata
-from study_backend.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(message)s")
 
@@ -43,7 +43,7 @@ def include_object(
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
-    url = str(settings.database_url)
+    url = str(migration_url)
     context.configure(
         url=url,
         target_metadata=metadata,
@@ -81,7 +81,7 @@ async def run_async_migrations() -> None:
     and associate a connection with the context.
     """
     configuration = context.config.get_section(context.config.config_ini_section) or {}
-    configuration["sqlalchemy.url"] = str(settings.database_url)
+    configuration["sqlalchemy.url"] = str(migration_url)
 
     connectable = async_engine_from_config(
         configuration,
