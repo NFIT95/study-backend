@@ -7,13 +7,15 @@ from typing import Any
 
 import orjson
 from redis.asyncio import Redis
-from sqlalchemy import Column, ColumnElement, MetaData, Table, insert, select
+from sqlalchemy import Column, ColumnElement, MetaData, Table, insert, select, update
 from sqlalchemy.exc import DataError, IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import functions
 
 from study_backend.exceptions import (
     InvalidRecordDataError,
     RecordConflictError,
+    RecordNotFoundError,
     ResourceNotFoundError,
 )
 from study_backend.policies import db_retry_policy
@@ -428,12 +430,10 @@ class QueryService:
             await self.connection.commit()
         except IntegrityError as err:
             await self.connection.rollback()
-            self.logger.warning("IntegrityError inserting into %s: %s", table_name, err)
             error_msg: str = f"Insert into '{table_name}' violated a database constraint."
             raise RecordConflictError(error_msg) from err
         except (DataError, StatementError) as err:
             await self.connection.rollback()
-            self.logger.warning("DataError inserting into %s: %s", table_name, err)
             error_msg: str = f"Invalid column data type or value format for '{table_name}'."
             raise InvalidRecordDataError(error_msg) from err
 
@@ -441,3 +441,56 @@ class QueryService:
         self.logger.info("INSERT: added %d record(s) into %s", len(inserted_records), table_name)
 
         return inserted_records
+
+    async def update_record_in_table(
+        self,
+        table_name: str,
+        record_id: int,
+        record: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Update a single record by ID and return the updated row.
+
+        Args:
+            table_name (str): Target database table name.
+            record_id (int): Primary key ID of the record to update.
+            record (dict[str, Any]): Column-value pairs to update.
+
+        Returns:
+            dict[str, Any]: The updated record as a plain dictionary.
+        """
+        input_cols: list[str] = list(record.keys())
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
+            self.metadata, [table_name], [input_cols]
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+
+        table: Table = self.metadata.tables[table_name]
+        values_to_update: dict[str, Any] = dict(record)
+        if "updated_at" in table.c:
+            values_to_update["updated_at"] = functions.now()
+
+        stmt = (
+            update(table).where(table.c.id == record_id).values(**values_to_update).returning(table)
+        )
+
+        try:
+            result = await self.connection.execute(stmt)
+            await self.connection.commit()
+        except IntegrityError as err:
+            await self.connection.rollback()
+            error_msg: str = f"Update on '{table_name}' violated a database constraint."
+            raise RecordConflictError(error_msg) from err
+        except (DataError, StatementError) as err:
+            await self.connection.rollback()
+            error_msg: str = f"Invalid column data type or value format for '{table_name}'."
+            raise InvalidRecordDataError(error_msg) from err
+
+        updated_records: list[dict[str, Any]] = get_records_from_result(result)
+        if not updated_records:
+            error_msg: str = f"Record with id '{record_id}' not found in '{table_name}'."
+            raise RecordNotFoundError(error_msg)
+
+        updated_record: dict[str, Any] = updated_records[0]
+        self.logger.info("UPDATE: updated id=%s in %s", record_id, table_name)
+
+        return updated_record

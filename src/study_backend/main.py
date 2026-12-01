@@ -30,6 +30,7 @@ from study_backend.exception_handlers import (
     invalid_query_handler,
     invalid_record_data_handler,
     record_conflict_handler,
+    record_not_found_handler,
     resource_not_found_handler,
     sqlalchemy_error_handler,
 )
@@ -37,6 +38,7 @@ from study_backend.exceptions import (
     InvalidQueryError,
     InvalidRecordDataError,
     RecordConflictError,
+    RecordNotFoundError,
     ResourceNotFoundError,
 )
 from study_backend.middleware import CorrelationIdMiddleware
@@ -59,6 +61,7 @@ app.add_exception_handler(InvalidQueryError, invalid_query_handler)
 app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
 app.add_exception_handler(RecordConflictError, record_conflict_handler)
 app.add_exception_handler(InvalidRecordDataError, invalid_record_data_handler)
+app.add_exception_handler(RecordNotFoundError, record_not_found_handler)
 
 logger = logging.getLogger(__name__)
 

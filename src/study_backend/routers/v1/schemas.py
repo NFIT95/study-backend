@@ -187,3 +187,28 @@ class InputInsertRecords(BaseModel):
             raise ValueError(error_msg)
 
         return records
+
+
+class InputUpdateRecord(BaseModel):
+    """Request body for updating a single record in a table."""
+
+    record: dict[str, Any] = Field(
+        description="Column-value pairs to update on the target record.",
+        examples=[{"name": "Widget A", "price": 24.99}],
+    )
+
+    @field_validator("record")
+    @classmethod
+    def validate_record(cls, record: dict[str, Any]) -> dict[str, Any]:
+        """Ensure the update payload is non-empty and excludes protected columns."""
+        if not record:
+            error_msg: str = "Update payload must contain at least one column."
+            raise ValueError(error_msg)
+
+        forbidden_cols: set[str] = set(record.keys()) & PROTECTED_COLUMNS_FOR_INSERT
+        if forbidden_cols:
+            sorted_cols: str = ", ".join(sorted(forbidden_cols))
+            error_msg: str = f"Cannot manually update server-managed columns: {sorted_cols}."
+            raise ValueError(error_msg)
+
+        return record

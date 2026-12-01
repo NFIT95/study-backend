@@ -96,3 +96,19 @@ async def invalid_record_data_handler(request: Request, exc: Exception) -> JSONR
         status_code=status.HTTP_400_BAD_REQUEST,
         content={"detail": str(exc), "correlation_id": correlation_id},
     )
+
+
+async def record_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return 404 for requests targeting non-existent records."""
+    correlation_id = _get_correlation_id(request)
+    logger.warning(
+        "[%s] Record not found on %s %s: %s",
+        correlation_id,
+        request.method,
+        request.url.path,
+        exc,
+    )
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content={"detail": str(exc), "correlation_id": correlation_id},
+    )

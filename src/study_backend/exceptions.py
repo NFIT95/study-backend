@@ -15,3 +15,7 @@ class RecordConflictError(Exception):
 
 class InvalidRecordDataError(Exception):
     """Raised when record values fail type binding or data constraints."""
+
+
+class RecordNotFoundError(Exception):
+    """Raised when a target record ID does not exist in the table."""
