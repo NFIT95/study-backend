@@ -358,3 +358,80 @@ async def update_single_table_record(  # pylint: disable=too-many-positional-arg
     }
 
     return response_data
+
+
+@router.delete(
+    "/records/{table_name}/{record_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete a record from a single table",
+    response_description="A JSON object containing the deleted record.",
+    operation_id="delete_generic_table_record",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "description": "Invalid identifier format or request parameters."
+        },
+        status.HTTP_401_UNAUTHORIZED: {"description": "Invalid or expired token."},
+        status.HTTP_403_FORBIDDEN: {"description": "User account is inactive."},
+        status.HTTP_404_NOT_FOUND: {
+            "description": "The requested table or record ID does not exist."
+        },
+        status.HTTP_409_CONFLICT: {
+            "description": "Record cannot be deleted because it is referenced by another table."
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR: {
+            "description": "Internal database execution error."
+        },
+    },
+)
+@limiter.limit("30/minute")
+async def delete_single_table_record(  # pylint: disable=too-many-positional-arguments
+    request: Request,  # noqa: ARG001
+    table_name: Annotated[
+        str,
+        Path(
+            title="Database Table Name",
+            description="The exact name of the database table containing the record.",
+            min_length=2,
+            max_length=63,
+            examples=["products", "transport_assets"],
+        ),
+    ],
+    record_id: Annotated[
+        int,
+        Path(
+            title="Record ID",
+            description="The primary key ID of the record to delete.",
+            ge=1,
+            examples=[1],
+        ),
+    ],
+    service: Annotated[QueryService, Depends(get_query_service)],
+    current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa: ARG001
+) -> dict[str, Any]:
+    """Delete a single record by ID from a table dynamically.
+
+    Args:
+        request (Request): The incoming HTTP request.
+        table_name (str): The name of the database table to delete from.
+        record_id (int): The primary key ID of the record to delete.
+        service (QueryService): The query service instance.
+        current_user (UserRecord): The currently authenticated user.
+
+    Returns:
+        dict[str, Any]: A dictionary containing the deleted record and metadata.
+    """
+    check_table_names(table_name, service)
+
+    deleted_record: dict[str, Any] = await service.delete_record_from_table(
+        table_name=table_name,
+        record_id=record_id,
+    )
+
+    response_data: dict[str, Any] = {
+        "data": deleted_record,
+        "metadata": {
+            "deleted_count": 1,
+        },
+    }
+
+    return response_data

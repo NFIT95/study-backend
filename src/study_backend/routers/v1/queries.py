@@ -7,7 +7,7 @@ from typing import Any
 
 import orjson
 from redis.asyncio import Redis
-from sqlalchemy import Column, ColumnElement, MetaData, Table, insert, select, update
+from sqlalchemy import Column, ColumnElement, MetaData, Table, delete, insert, select, update
 from sqlalchemy.exc import DataError, IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import functions
@@ -494,3 +494,47 @@ class QueryService:
         self.logger.info("UPDATE: updated id=%s in %s", record_id, table_name)
 
         return updated_record
+
+    async def delete_record_from_table(
+        self,
+        table_name: str,
+        record_id: int,
+    ) -> dict[str, Any]:
+        """Delete a single record by ID and return the deleted row.
+
+        Args:
+            table_name (str): Target database table name.
+            record_id (int): Primary key ID of the record to delete.
+
+        Returns:
+            dict[str, Any]: The deleted record as a plain dictionary.
+        """
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
+            self.metadata, [table_name], [["id"]]
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+
+        table: Table = self.metadata.tables[table_name]
+        stmt = delete(table).where(table.c.id == record_id).returning(table)
+
+        try:
+            result = await self.connection.execute(stmt)
+            await self.connection.commit()
+        except IntegrityError as err:
+            await self.connection.rollback()
+            error_msg: str = f"Delete on '{table_name}' violated a database constraint."
+            raise RecordConflictError(error_msg) from err
+        except (DataError, StatementError) as err:
+            await self.connection.rollback()
+            error_msg: str = f"Invalid identifier format for '{table_name}'."
+            raise InvalidRecordDataError(error_msg) from err
+
+        deleted_records: list[dict[str, Any]] = get_records_from_result(result)
+        if not deleted_records:
+            error_msg: str = f"Record with id '{record_id}' not found in '{table_name}'."
+            raise RecordNotFoundError(error_msg)
+
+        deleted_record: dict[str, Any] = deleted_records[0]
+        self.logger.info("DELETE: deleted id=%s from %s", record_id, table_name)
+
+        return deleted_record
