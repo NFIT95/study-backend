@@ -24,6 +24,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)-5.5s [%(name)s] %(m
 
 PARTITION_PREFIXES = ("trades_", "shipments_", "deliveries_")
 
+migration_url: str = os.environ["MIGRATION_DATABASE_URL"]
+context.config.set_main_option("sqlalchemy.url", migration_url.replace("%", "%%"))
+
 
 def include_object(
     _object: Any,
@@ -48,6 +51,7 @@ def run_migrations_offline() -> None:
         include_schemas=True,
         dialect_opts={"paramstyle": "named"},
         include_object=include_object,
+        version_table_schema="oltp",
     )
 
     with context.begin_transaction():
@@ -61,6 +65,7 @@ def do_run_migrations(connection) -> None:
         target_metadata=metadata,
         include_schemas=True,
         include_object=include_object,
+        version_table_schema="oltp",
     )
 
     schemas = {table.schema for table in metadata.tables.values() if table.schema}
