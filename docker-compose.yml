@@ -7,11 +7,9 @@ services:
       environment:
         - PYTHONPATH=/app/src
         - MIGRATION_DATABASE_URL=postgresql+asyncpg://oltp_migrator:${POSTGRES_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
-        - DATABASE_URL=postgresql+asyncpg://oltp_migrator:${POSTGRES_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
       volumes:
         - ./alembic:/app/alembic
-        - ./data:/app/data
-      command: ["sh", "-c", "alembic upgrade head && python -m study_backend.database.seeder"]
+      command: ["alembic", "upgrade", "head"]
       depends_on:
         db:
           condition: service_healthy

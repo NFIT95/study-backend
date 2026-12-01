@@ -27,14 +27,14 @@ psql -v ON_ERROR_STOP=1 \
 
     GRANT oltp_readonly TO oltp_readwrite;
     GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA oltp TO oltp_readwrite;
-    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA oltp TO oltp_readwrite;
+    GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA oltp TO oltp_readwrite;
 
     -- automatically grant permissions on future tables created by oltp_migrator
     ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator IN SCHEMA oltp
         GRANT SELECT ON TABLES TO oltp_readonly;
 
     ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator IN SCHEMA oltp
-        GRANT INSERT, UPDATE, DELETE ON TABLES TO oltp_readwrite;
+        GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO oltp_readwrite;
 
     ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator IN SCHEMA oltp
         GRANT USAGE, SELECT ON SEQUENCES TO oltp_readwrite;
