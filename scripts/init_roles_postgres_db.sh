@@ -6,8 +6,7 @@ psql -v ON_ERROR_STOP=1 \
     --dbname "$POSTGRES_DB" \
     -v db_name="$POSTGRES_DB" \
     -v migrator_pass="$POSTGRES_MIGRATOR_PASSWORD" \
-    -v app_pass="$POSTGRES_APP_PASSWORD" \
-    -v readonly_pass="$POSTGRES_READONLY_PASSWORD" <<'EOSQL'
+    -v app_pass="$POSTGRES_APP_PASSWORD" <<'EOSQL'
 
     -- lock down default PUBLIC privileges
     REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
