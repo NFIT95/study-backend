@@ -15,6 +15,8 @@ from study_backend.policies import db_retry_policy
 from study_backend.routers.v1.queries_utils import (
     check_for_redis_cache_hit,
     generate_cache_key,
+    get_records_from_result,
+    get_select_cols_and_filters,
     set_orjson_dtype_default,
     write_to_redis_cache,
 )
@@ -150,9 +152,7 @@ class QueryService:
         query = query.order_by(table.c.created_at.asc()).limit(limit)
 
         all_records = await self.connection.execute(query)
-        records: list[dict[str, Any]] = [
-            {str(k): v for k, v in row.items()} for row in all_records.mappings().all()
-        ]
+        records: list[dict[str, Any]] = get_records_from_result(all_records)
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
 
         try:
@@ -227,16 +227,7 @@ class QueryService:
             [cols for _, cols in table_specs],
         )
         query_metadata_inputs_checker.check_query_metadata_inputs()
-
-        select_cols_and_filters: list[str] = [
-            *(f"{name}:{col}" for name, cols in table_specs for col in cols),
-            *(
-                f"{prefix}:{value}"
-                for prefix, _, values in in_filters
-                if values
-                for value in values
-            ),
-        ]
+        select_cols_and_filters: list[str] = get_select_cols_and_filters(table_specs, in_filters)
         cache_key: str = generate_cache_key(
             select_cols_and_filters,
             limit,
@@ -281,9 +272,7 @@ class QueryService:
         )
 
         all_records = await self.connection.execute(query)
-        records: list[dict[str, Any]] = [
-            {str(key): value for key, value in row.items()} for row in all_records.mappings().all()
-        ]
+        records: list[dict[str, Any]] = get_records_from_result(all_records)
         self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:
@@ -296,65 +285,115 @@ class QueryService:
 
         return records
 
-    # @db_retry_policy
-    # async def get_deliveries_enriched(  # pylint: disable=too-many-locals
-    #     self,
-    #     select_cols: list[list[str]],
-    #     status_filter_values: list[str] | None = None,
-    #     delivery_date_filter_values: list[str] | None = None,
-    # ) -> Sequence[RowMapping]:
-    #     """Get relevant records from deliveries joined to trades, locations, and shipments!
+    @db_retry_policy
+    async def get_deliveries_enriched(  # pylint: disable=too-many-positional-arguments, too-many-locals
+        self,
+        deliveries_to_select_cols: list[str],
+        trades_to_select_cols: list[str],
+        locations_to_select_cols: list[str],
+        shipments_to_select_cols: list[str],
+        status_filter_values: list[str] | None = None,
+        delivery_date_filter_values: list[str] | None = None,
+        limit: int = 1000,
+        cursor: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """Get relevant records from deliveries joined to trades, locations, and shipments.
 
-    #     Args:
-    #         select_cols (list[list[str]]): lists of cols to select from the table where each list refers to a table.
-    #         status_filter_values (list[str]): values of delivery status to filter for.
-    #         delivery_date_filter_values (list[str]): values of delivery dates to filter for.
+        Args:
+            deliveries_to_select_cols (list[str]): Columns to select from the deliveries table.
+            trades_to_select_cols (list[str]): Columns to select from the trades table.
+            locations_to_select_cols (list[str]): Columns to select from the locations table.
+            shipments_to_select_cols (list[str]): Columns to select from the shipments table.
+            status_filter_values (list[str] | None): Delivery status values to filter by.
+            delivery_date_filter_values (list[str] | None): Delivery dates to filter by.
+            limit (int): Maximum number of records to return.
+            cursor (datetime | None): Timestamp cursor to filter deliveries.created_at.
 
-    #     Returns:
-    #         records (Sequence[RowMapping]): a list of records, where each record is a dict-like object.
-    #     """
-    #     cols_to_select: list[Column] = []
-    #     table_names = ["deliveries", "trades", "locations", "shipments"]
-    #     query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
-    #         self.metadata, table_names, select_cols
-    #     )
-    #     query_metadata_inputs_checker.check_query_metadata_inputs()
-    #     deliveries_table: Table = self.metadata.tables["deliveries"]
-    #     trades_table: Table = self.metadata.tables["trades"]
-    #     locations_table: Table = self.metadata.tables["locations"]
-    #     shipments_table: Table = self.metadata.tables["shipments"]
+        Returns:
+            list[dict[str, Any]]: Enriched delivery records as plain dictionaries.
+        """
+        table_specs: list[tuple[str, list[str]]] = [
+            ("oltp.deliveries", deliveries_to_select_cols),
+            ("oltp.trades", trades_to_select_cols),
+            ("oltp.locations", locations_to_select_cols),
+            ("oltp.shipments", shipments_to_select_cols),
+        ]
+        in_filters: list[tuple[str, str, list[Any] | None]] = [
+            ("status", "status", status_filter_values),
+            ("date", "delivery_date", delivery_date_filter_values),
+        ]
 
-    #     for table, list_of_select_cols in zip(
-    #         [deliveries_table, trades_table, locations_table, shipments_table], select_cols
-    #     ):
-    #         cols_to_select.extend([table.c[col_to_select] for col_to_select in list_of_select_cols])
+        query_metadata_inputs_checker = QueryMetadataInputsChecker(
+            self.metadata,
+            [name for name, _ in table_specs],
+            [cols for _, cols in table_specs],
+        )
+        query_metadata_inputs_checker.check_query_metadata_inputs()
+        select_cols_and_filters: list[str] = get_select_cols_and_filters(table_specs, in_filters)
+        cache_key: str = generate_cache_key(
+            select_cols_and_filters,
+            limit,
+            cursor,
+            "oltp.deliveries_oltp.trades_oltp.locations_oltp.shipments",
+        )
 
-    #     delivery_joins = (
-    #         deliveries_table.join(
-    #             trades_table,
-    #             deliveries_table.c.trade_id == trades_table.c.id,
-    #         )
-    #         .join(
-    #             locations_table,
-    #             deliveries_table.c.location_id == locations_table.c.id,
-    #         )
-    #         .join(
-    #             shipments_table,
-    #             deliveries_table.c.shipment_id == shipments_table.c.id,
-    #         )
-    #     )
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        if cached_records is not None:
+            return cached_records
 
-    #     query = select(*cols_to_select).select_from(delivery_joins)
+        deliveries_table: Table = self.metadata.tables["oltp.deliveries"]
+        trades_table: Table = self.metadata.tables["oltp.trades"]
+        locations_table: Table = self.metadata.tables["oltp.locations"]
+        shipments_table: Table = self.metadata.tables["oltp.shipments"]
 
-    #     if status_filter_values:
-    #         query = query.where(deliveries_table.c.status.in_(status_filter_values))
+        cols_to_select = [
+            self.metadata.tables[name].c[col].label(f"{self.metadata.tables[name].name}_{col}")
+            for name, cols in table_specs
+            for col in cols
+        ]
 
-    #     if delivery_date_filter_values:
-    #         query = query.where(deliveries_table.c.delivery_date.in_(delivery_date_filter_values))
+        delivery_joins = (
+            deliveries_table.join(
+                trades_table,
+                deliveries_table.c.trade_id == trades_table.c.id,
+            )
+            .join(
+                locations_table,
+                deliveries_table.c.location_id == locations_table.c.id,
+            )
+            .join(
+                shipments_table,
+                deliveries_table.c.shipment_id == shipments_table.c.id,
+            )
+        )
 
-    #     records = await self.connection.execute(query)
-    #     self.logger.info("SUCCESS: retrieved deliveries enriched data")
-    #     return records.mappings().all()
+        where_clauses: list[ColumnElement[bool]] = [
+            deliveries_table.c[col_name].in_(values) for _, col_name, values in in_filters if values
+        ]
+        if cursor is not None:
+            where_clauses.append(deliveries_table.c.created_at > cursor)
+
+        query = (
+            select(*cols_to_select)
+            .select_from(delivery_joins)
+            .where(*where_clauses)
+            .order_by(deliveries_table.c.created_at.asc())
+            .limit(limit)
+        )
+
+        all_records = await self.connection.execute(query)
+        records: list[dict[str, Any]] = get_records_from_result(all_records)
+        self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
+
+        try:
+            serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
+            await write_to_redis_cache(
+                serialized_records, cache_key, self.redis_client, self.logger
+            )
+        except TypeError as e:
+            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
+
+        return records
 
     # @db_retry_policy
     # async def get_product_enriched(

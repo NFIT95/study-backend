@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -9,6 +10,19 @@ from typing import Any
 import orjson
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy import Result
+
+
+def get_select_cols_and_filters(
+    table_specs: Sequence[tuple[str, Sequence[str]]],
+    in_filters: Sequence[tuple[str, str, Sequence[Any] | None]] = (),
+) -> list[str]:
+    """Build normalized column and filter tokens for cache key generation."""
+    cache_key_parts: list[str] = [
+        *(f"{name}:{col}" for name, cols in table_specs for col in cols),
+        *(f"{prefix}:{value}" for prefix, _, values in in_filters if values for value in values),
+    ]
+    return cache_key_parts
 
 
 def generate_cache_key(
@@ -93,6 +107,14 @@ async def check_for_redis_cache_hit(
             return orjson.loads(cached_data)
     except (RedisError, orjson.JSONDecodeError) as e:
         logger.warning("Redis cache read failed, falling back to DB: %s", e)
+
+
+def get_records_from_result(result: Result[Any]) -> list[dict[str, Any]]:
+    """Convert a SQLAlchemy execution result into a list of plain dictionaries."""
+    records: list[dict[str, Any]] = [
+        {str(key): value for key, value in row.items()} for row in result.mappings().all()
+    ]
+    return records
 
 
 async def write_to_redis_cache(  # pylint: disable=too-many-positional-arguments
