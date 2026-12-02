@@ -80,11 +80,10 @@ def patched_lifespan_resources(
         "rediss://cache-host:6379/1",
     )
     monkeypatch.setattr(
-        dependencies_module.settings,
+        type(dependencies_module.settings),
         "redis_tls_kwargs",
         mock_tls_kwargs,
     )
-
     return {
         "db_engine": mock_db_engine,
         "auth_redis": auth_redis,

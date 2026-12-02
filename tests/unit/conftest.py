@@ -1,7 +1,7 @@
 """Shared offline mocks and fixtures for unit tests."""
 
 from collections.abc import Callable, Iterator
-from unittest.mock import MagicMock, create_autospec
+from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
 from fastapi import Request
@@ -37,13 +37,23 @@ def mock_async_connection() -> MagicMock:
 def make_mock_redis_client() -> Callable[[], MagicMock]:
     """Provides a factory for creating independent spec-enforced Redis mocks.
 
+    Explicitly binds ``AsyncMock`` to Redis command methods that return
+    awaitables via sync wrappers in ``redis-py`` so they can be awaited and
+    verified with ``assert_awaited_*``.
+
     Returns:
         Callable[[], MagicMock]: A zero-argument factory returning a new
         autospec ``Redis`` client mock on each call.
     """
 
     def _factory() -> MagicMock:
-        return create_autospec(Redis, instance=True)
+        client = create_autospec(Redis, instance=True)
+        client.ping = AsyncMock(return_value=True)
+        client.get = AsyncMock(return_value=None)
+        client.set = AsyncMock(return_value=True)
+        client.delete = AsyncMock(return_value=1)
+        client.aclose = AsyncMock(return_value=None)
+        return client
 
     return _factory
 
