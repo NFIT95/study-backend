@@ -99,17 +99,17 @@ class InputDeliveryEnriched(BaseModel):
         examples=[["id", "status", "delivery_date", "created_at"]],
     )
     trades_to_select_cols: list[str] = Field(
-        min_length=1,
+        default_factory=list,
         description="Columns to select from the trades table.",
         examples=[["id", "direction"]],
     )
     locations_to_select_cols: list[str] = Field(
-        min_length=1,
+        default_factory=list,
         description="Columns to select from the locations table.",
         examples=[["id", "name"]],
     )
     shipments_to_select_cols: list[str] = Field(
-        min_length=1,
+        default_factory=list,
         description="Columns to select from the shipments table.",
         examples=[["id", "status"]],
     )
