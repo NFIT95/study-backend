@@ -26,7 +26,6 @@ class AuthQueryService:
         redis_client: Redis client used for caching authentication user records.
         metadata: SQLAlchemy ``MetaData`` registry containing table definitions.
         auth_columns: Tuple of column names selected from ``oltp.users``.
-        logger: Logger instance used for cache hit/miss and error reporting.
     """
 
     def __init__(  # pylint: disable=too-many-positional-arguments
@@ -44,8 +43,6 @@ class AuthQueryService:
             metadata: SQLAlchemy ``MetaData`` registry containing ``oltp.users``.
             auth_columns: Tuple of column names to fetch from ``oltp.users``.
                 Defaults to ``AUTH_COLUMNS``.
-            logger: Optional logger instance. Defaults to a module-level logger
-                if not provided.
         """
         self.connection: AsyncConnection = connection
         self.redis_client: Redis = redis_client

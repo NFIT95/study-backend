@@ -188,7 +188,6 @@ async def write_to_redis_cache(  # pylint: disable=too-many-positional-arguments
         payload (bytes): The serialized payload to be cached.
         cache_key (str): The key to use for caching the payload in Redis.
         redis_client (Redis): The Redis client instance.
-        logger (logging.Logger): The logger instance for logging messages.
         max_size_bytes (int): The maximum size of the payload in bytes. Default is 1MB.
         ttl (int): The time-to-live for the cached payload in seconds. Default is 300.
 
