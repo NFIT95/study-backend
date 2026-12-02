@@ -1,6 +1,7 @@
 """Shared offline mocks and fixtures for unit tests."""
 
 from collections.abc import Callable, Iterator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
@@ -51,6 +52,7 @@ def make_mock_redis_client() -> Callable[[], MagicMock]:
         client.ping = AsyncMock(return_value=True)
         client.get = AsyncMock(return_value=None)
         client.set = AsyncMock(return_value=True)
+        client.setex = AsyncMock(return_value=True)
         client.delete = AsyncMock(return_value=1)
         client.aclose = AsyncMock(return_value=None)
         return client
