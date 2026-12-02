@@ -30,11 +30,11 @@ router = APIRouter(tags=["Generic Records v1"])
 
 
 @router.get(
-    "/create_records/{table_name}",
+    "/get_records/{table_name}",
     status_code=status.HTTP_200_OK,
     summary="Query a single table",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
-    operation_id="create_generic_table_records",
+    operation_id="get_generic_table_records",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
@@ -100,11 +100,11 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
 
 
 @router.get(
-    "/create_records/{table_name}/stream",
+    "/get_records/{table_name}/stream",
     status_code=status.HTTP_200_OK,
     summary="Stream generic table records via SSE",
     response_description="A Server-Sent Events stream of database records.",
-    operation_id="stream_create_generic_table_records",
+    operation_id="stream_get_generic_table_records",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."

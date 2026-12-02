@@ -21,7 +21,7 @@ router = APIRouter(tags=["Trades Records v1"])
 
 
 @router.get(
-    "/trades_records_enriched",
+    "/get_trades_records_enriched",
     status_code=status.HTTP_200_OK,
     summary="Query trades records enriched.",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
@@ -81,7 +81,7 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
 
 
 @router.get(
-    "/deliveries_records_enriched",
+    "/get_deliveries_records_enriched",
     status_code=status.HTTP_200_OK,
     summary="Query deliveries records enriched.",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
