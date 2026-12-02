@@ -1,7 +1,7 @@
 """Module to store database logistics models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, Table, func
+from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, Numeric, String, Table, func
 from sqlalchemy.dialects.postgresql import JSONB
 
 from study_backend.database.metadata import metadata
@@ -12,6 +12,7 @@ transport_modes_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the transport mode.",
     ),
@@ -45,6 +46,7 @@ transport_assets_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the transport asset.",
     ),
@@ -98,7 +100,13 @@ transport_assets_table = Table(
 carriers_table = Table(
     "carriers",
     metadata,
-    Column("id", Integer, primary_key=True, comment="Unique internal identifier for the carrier."),
+    Column(
+        "id",
+        Integer,
+        Identity(start=1),
+        primary_key=True,
+        comment="Unique internal identifier for the carrier.",
+    ),
     Column(
         "name",
         String(255),

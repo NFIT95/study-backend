@@ -1,7 +1,7 @@
 """Module to store database products models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Table, func
+from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, String, Table, func
 
 from study_backend.database.metadata import metadata
 
@@ -9,7 +9,11 @@ commodities_table = Table(
     "commodities",
     metadata,
     Column(
-        "id", Integer, primary_key=True, comment="Unique internal identifier for the commodity."
+        "id",
+        Integer,
+        Identity(start=1),
+        primary_key=True,
+        comment="Unique internal identifier for the commodity.",
     ),
     Column(
         "name",
@@ -41,6 +45,7 @@ units_of_measure_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the unit of measure.",
     ),
@@ -79,6 +84,7 @@ products_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the specific product.",
     ),

@@ -29,6 +29,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the carrier.",
         ),
@@ -66,6 +67,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the commodity.",
         ),
@@ -97,6 +99,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the counterparty.",
         ),
@@ -141,6 +144,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the location.",
         ),
@@ -184,6 +188,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the transport mode.",
         ),
@@ -215,6 +220,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the unit of measure.",
         ),
@@ -250,7 +256,11 @@ def upgrade() -> None:
     op.create_table(
         "users",
         sa.Column(
-            "id", sa.Integer(), nullable=False, comment="Unique internal identifier for the user."
+            "id",
+            sa.Integer(),
+            sa.Identity(start=1),
+            nullable=False,
+            comment="Unique internal identifier for the user.",
         ),
         sa.Column(
             "user_uuid",
@@ -301,6 +311,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the specific product.",
         ),
@@ -368,6 +379,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the transport asset.",
         ),
@@ -431,6 +443,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the physical shipment.",
         ),
@@ -631,6 +644,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the delivery event.",
         ),

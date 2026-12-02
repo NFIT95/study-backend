@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Integer,
     Numeric,
     String,
@@ -22,6 +23,7 @@ trades_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the executed trade.",
     ),
@@ -84,6 +86,7 @@ shipments_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the physical shipment.",
     ),
@@ -150,6 +153,7 @@ deliveries_table = Table(
     Column(
         "id",
         Integer,
+        Identity(start=1),
         primary_key=True,
         comment="Unique internal identifier for the delivery event.",
     ),

@@ -1,7 +1,7 @@
 """Module to store database parties models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, Integer, Numeric, String, Table, func
+from sqlalchemy import Column, DateTime, Identity, Integer, Numeric, String, Table, func
 
 from study_backend.database.metadata import metadata
 
@@ -9,7 +9,11 @@ counterparties_table = Table(
     "counterparties",
     metadata,
     Column(
-        "id", Integer, primary_key=True, comment="Unique internal identifier for the counterparty."
+        "id",
+        Integer,
+        Identity(start=1),
+        primary_key=True,
+        comment="Unique internal identifier for the counterparty.",
     ),
     Column(
         "name",
@@ -51,7 +55,13 @@ counterparties_table = Table(
 locations_table = Table(
     "locations",
     metadata,
-    Column("id", Integer, primary_key=True, comment="Unique internal identifier for the location."),
+    Column(
+        "id",
+        Integer,
+        Identity(start=1),
+        primary_key=True,
+        comment="Unique internal identifier for the location.",
+    ),
     Column(
         "name",
         String(255),
