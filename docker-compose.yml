@@ -9,6 +9,7 @@ services:
         - MIGRATION_DATABASE_URL=postgresql+psycopg://oltp_migrator:${POSTGRES_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
       volumes:
         - ./alembic:/app/alembic
+        - ./certs/ca.crt:/tmp/certs/ca.crt:ro
       command: ["alembic", "upgrade", "head"]
       depends_on:
         db:
@@ -37,6 +38,7 @@ services:
       - ./certs/ca.crt:/etc/ssl/redis/ca.crt:ro
       - ./certs/client.crt:/etc/ssl/redis/client.crt:ro
       - ./certs/client.key:/etc/ssl/redis/client.key:ro
+      - ./certs/ca.crt:/tmp/certs/ca.crt:ro
     depends_on:
       db:
         condition: service_healthy
@@ -59,6 +61,25 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./certs/postgres.crt:/tmp/certs/postgres.crt:ro
+      - ./certs/postgres.key:/tmp/certs/postgres.key:ro
+      - ./certs/ca.crt:/tmp/certs/ca.crt:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mkdir -p /var/lib/postgresql/certs
+        cp /tmp/certs/postgres.crt /tmp/certs/postgres.key /tmp/certs/ca.crt /var/lib/postgresql/certs/
+        chown -R postgres:postgres /var/lib/postgresql/certs
+        chmod 600 /var/lib/postgresql/certs/postgres.key
+        exec docker-entrypoint.sh postgres \
+          -c ssl=on \
+          -c ssl_cert_file=/var/lib/postgresql/certs/postgres.crt \
+          -c ssl_key_file=/var/lib/postgresql/certs/postgres.key \
+          -c ssl_ca_file=/var/lib/postgresql/certs/ca.crt \
+          -c ssl_min_protocol_version=TLSv1.3 \
+          -c hba_file=/etc/postgresql/pg_hba.conf
     configs:
       - source: pg_init_roles
         target: /docker-entrypoint-initdb.d/init_roles_postgres_db.sh
