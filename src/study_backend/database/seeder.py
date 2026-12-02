@@ -2,6 +2,7 @@
 
 import asyncio
 import csv
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,8 @@ from sqlalchemy.engine import Connection
 
 from study_backend.database.configs import CSVS_LOAD_ORDER, DATA_TYPE_CONVERTERS
 from study_backend.database.engine import DbEngine
+
+logger = logging.getLogger(__name__)
 
 
 class DatabaseSeeder:  # pylint: disable=too-few-public-methods

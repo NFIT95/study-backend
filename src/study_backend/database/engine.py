@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from study_backend.settings import settings
 
+logger = logging.getLogger(__name__)
+
 
 class DbEngine:
     """Manages the lifecycle of the asynchronous SQLAlchemy database engine.
@@ -16,7 +18,7 @@ class DbEngine:
         logger: Logger instance used for lifecycle and error reporting.
     """
 
-    def __init__(self, logger: logging.Logger | None = None) -> None:
+    def __init__(self) -> None:
         """Initializes the DbEngine manager.
 
         Args:
@@ -24,7 +26,6 @@ class DbEngine:
                 if not provided.
         """
         self.async_db_engine: AsyncEngine | None = None
-        self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     def initialize_db_async_engine(self) -> None:
         """Initializes the asynchronous database engine using psycopg v3.
@@ -35,10 +36,10 @@ class DbEngine:
         Raises:
             ValueError: If the ``DATABASE_URL`` setting is missing or empty.
         """
-        self.logger.info("Initializing async database engine...")
+        logger.info("Initializing async database engine...")
         if not settings.database_url:
             msg_error: str = "DATABASE_URL environment variable is missing!"
-            self.logger.error(msg_error)
+            logger.error(msg_error)
             raise ValueError(msg_error)
         async_db_engine: AsyncEngine = create_async_engine(
             settings.database_url,
@@ -49,7 +50,7 @@ class DbEngine:
             echo=True,  # for local dev only
         )
         self.async_db_engine = async_db_engine
-        self.logger.info("Async database engine initialized successfully.")
+        logger.info("Async database engine initialized successfully.")
 
     async def shut_db_async_engine_down(self) -> None:
         """Disposes of the asynchronous database engine and closes its connection pool.
@@ -57,6 +58,6 @@ class DbEngine:
         Safely does nothing if the engine has not been initialized.
         """
         if self.async_db_engine:
-            self.logger.info("Disposing async database engine connection pool...")
+            logger.info("Disposing async database engine connection pool...")
             await self.async_db_engine.dispose()
-            self.logger.info("Async database engine disposed successfully.")
+            logger.info("Async database engine disposed successfully.")
