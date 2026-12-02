@@ -1,4 +1,4 @@
-"""Central registry that ensures all SQLAlchemy tables are bound to MetaData."""
+"""Module to store central registry that ensures all SQLAlchemy tables are bound to MetaData."""
 
 from study_backend.database.auth_models.users import users_table
 from study_backend.database.metadata import metadata

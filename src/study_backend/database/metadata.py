@@ -1,4 +1,4 @@
-"""Shared SQLAlchemy MetaData instance with naming conventions."""
+"""Mdoule to store shared SQLAlchemy MetaData instance with naming conventions."""
 
 from sqlalchemy import MetaData
 

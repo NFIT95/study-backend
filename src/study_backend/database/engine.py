@@ -1,4 +1,4 @@
-"""Module to store the async engine to connect to the postgresql db!"""
+"""Module to store the async engine to connect to the postgresql db with psycopg v3!"""
 
 import logging
 
@@ -8,12 +8,33 @@ from study_backend.settings import settings
 
 
 class DbEngine:
+    """Manages the lifecycle of the asynchronous SQLAlchemy database engine.
+
+    Attributes:
+        async_db_engine: The active SQLAlchemy ``AsyncEngine`` instance, or
+            ``None`` if not yet initialized.
+        logger: Logger instance used for lifecycle and error reporting.
+    """
+
     def __init__(self, logger: logging.Logger | None = None) -> None:
+        """Initializes the DbEngine manager.
+
+        Args:
+            logger: Optional logger instance. Defaults to a module-level logger
+                if not provided.
+        """
         self.async_db_engine: AsyncEngine | None = None
         self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     def initialize_db_async_engine(self) -> None:
-        """Initialize db async engine!"""
+        """Initializes the asynchronous database engine using psycopg v3.
+
+        Reads the connection string from application settings and configures
+        the connection pool with pre-ping health checks.
+
+        Raises:
+            ValueError: If the ``DATABASE_URL`` setting is missing or empty.
+        """
         self.logger.info("Initializing async database engine...")
         if not settings.database_url:
             msg_error: str = "DATABASE_URL environment variable is missing!"
@@ -31,7 +52,10 @@ class DbEngine:
         self.logger.info("Async database engine initialized successfully.")
 
     async def shut_db_async_engine_down(self) -> None:
-        """Closes connection to db!"""
+        """Disposes of the asynchronous database engine and closes its connection pool.
+
+        Safely does nothing if the engine has not been initialized.
+        """
         if self.async_db_engine:
             self.logger.info("Disposing async database engine connection pool...")
             await self.async_db_engine.dispose()
