@@ -93,6 +93,7 @@ class InputDeliveryEnriched(BaseModel):
     """Query parameters for fetching enriched delivery records."""
 
     deliveries_to_select_cols: list[str] = Field(
+        ...,
         min_length=1,
         description="Columns to select from the deliveries table.",
         examples=[["id", "status", "delivery_date", "created_at"]],
