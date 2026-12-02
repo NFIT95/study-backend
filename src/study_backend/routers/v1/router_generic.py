@@ -70,12 +70,12 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     """Get specific columns from a single table dynamically.
 
     Args:
-        request (Request): The incoming HTTP request.
-        table_name (str): The name of the database table to query.
-        db_request (InputSelectCols): The request payload containing selected columns.
-        pagination (CursorPaginationParams): Pagination parameters for the query.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        table_name: The name of the database table to query.
+        db_request: The request payload containing selected columns.
+        pagination: Pagination parameters for the query.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
@@ -140,12 +140,12 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
     """Stream specific columns from a single table dynamically using SSE.
 
     Args:
-        request (Request): The incoming HTTP request.
-        table_name (str): The name of the database table to query.
-        db_request (InputSelectCols): The request payload containing selected columns.
-        service (QueryService): The query service instance.
-        cursor_dt (datetime | None): The cursor timestamp for pagination.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        table_name: The name of the database table to query.
+        db_request: The request payload containing selected columns.
+        service: The query service instance.
+        cursor_dt: The cursor timestamp for pagination.
+        current_user: The currently authenticated user.
 
     Returns:
         StreamingResponse: A streaming response that yields database records as SSE events.
@@ -254,11 +254,11 @@ async def create_single_table_records(  # pylint: disable=too-many-positional-ar
     """Insert one or more records into a single table dynamically.
 
     Args:
-        request (Request): The incoming HTTP request.
-        table_name (str): The name of the database table to insert into.
-        payload (InputInsertRecords): The request body containing records to insert.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        table_name: The name of the database table to insert into.
+        payload: The request body containing records to insert.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the inserted records and metadata.
@@ -332,12 +332,12 @@ async def update_single_table_record(  # pylint: disable=too-many-positional-arg
     """Update a single record by ID in a table dynamically.
 
     Args:
-        request (Request): The incoming HTTP request.
-        table_name (str): The name of the database table to update.
-        record_id (int): The primary key ID of the record to update.
-        payload (InputUpdateRecord): The request body containing fields to update.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        table_name: The name of the database table to update.
+        record_id: The primary key ID of the record to update.
+        payload: The request body containing fields to update.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the updated record and metadata.
@@ -411,11 +411,11 @@ async def delete_single_table_record(  # pylint: disable=too-many-positional-arg
     """Delete a single record by ID from a table dynamically.
 
     Args:
-        request (Request): The incoming HTTP request.
-        table_name (str): The name of the database table to delete from.
-        record_id (int): The primary key ID of the record to delete.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        table_name: The name of the database table to delete from.
+        record_id: The primary key ID of the record to delete.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the deleted record and metadata.

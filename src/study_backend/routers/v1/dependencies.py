@@ -16,7 +16,18 @@ async def get_query_service(
     connection: Annotated[AsyncConnection, Depends(get_db_connection)],
     non_auth_redis_cache_client: Annotated[Redis, Depends(get_non_auth_redis_cache_client)],
 ) -> QueryService:
-    """Injects the active connection, redis cache client, and global metadata."""
+    """Provides a ``QueryService`` instance with injected dependencies.
+
+    Args:
+        connection: Active asynchronous SQLAlchemy database connection
+            provided by ``get_db_connection``.
+        non_auth_redis_cache_client: Redis client used for general query
+            caching, provided by ``get_non_auth_redis_cache_client``.
+
+    Returns:
+        QueryService: A ``QueryService`` instance configured with the database connection,
+        Redis client, and global SQLAlchemy ``metadata``.
+    """
     return QueryService(
         connection=connection, redis_client=non_auth_redis_cache_client, metadata=metadata
     )
@@ -27,7 +38,20 @@ def get_query_cursor_from_header(
         str | None, Header(description="Used automatically by clients for SSE resumption")
     ] = None,
 ) -> datetime | None:
-    """Parse the cursor header into a datetime object for the database query!"""
+    """Parses the ``Last-Event-ID`` HTTP header into a ``datetime`` cursor.
+
+    Args:
+        last_event_id: Optional ISO 8601 timestamp string extracted from the
+            ``Last-Event-ID`` header for Server-Sent Events (SSE) resumption.
+
+    Returns:
+        datetime | None: A parsed ``datetime`` object if ``last_event_id`` is provided, or
+        ``None`` if the header is omitted or empty.
+
+    Raises:
+        HTTPException: With status ``400 Bad Request`` if ``last_event_id`` is
+            not a valid ISO 8601 timestamp.
+    """
     if not last_event_id:
         return None
 

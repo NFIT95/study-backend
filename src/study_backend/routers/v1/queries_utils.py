@@ -17,7 +17,21 @@ def get_select_cols_and_filters(
     table_specs: Sequence[tuple[str, Sequence[str]]],
     in_filters: Sequence[tuple[str, str, Sequence[Any] | None]] = (),
 ) -> list[str]:
-    """Build normalized column and filter tokens for cache key generation."""
+    """Builds normalized column and filter tokens for cache key generation.
+
+    Flattens selected table columns and non-empty ``IN`` filter values into
+    deterministic ``key:value`` string tokens for Redis cache keys.
+
+    Args:
+        table_specs: Sequence of ``(table_name, columns)`` pairs specifying
+            the columns selected for each table.
+        in_filters: Optional sequence of ``(prefix, column_name, values)``
+            tuples representing ``IN`` filter predicates. Entries with ``None``
+            or empty ``values`` are skipped.
+
+    Returns:
+        list[str]: A list of formatted ``"name:col"`` and ``"prefix:value"`` tokens.
+    """
     cache_key_parts: list[str] = [
         *(f"{name}:{col}" for name, cols in table_specs for col in cols),
         *(f"{prefix}:{value}" for prefix, _, values in in_filters if values for value in values),
@@ -55,10 +69,10 @@ def generate_cache_key(
 
 
 def set_orjson_dtype_default(obj: Any) -> str:
-    """Set default argument of orjson.dumps!
+    """Set default argument of orjson.dumps.
 
     Args:
-        obj (Any): object to be serialized.
+        obj(Any): object to be serialized.
 
     Returns:
         str(obj): string casted object to be serialized.
@@ -77,7 +91,25 @@ def get_paginated_response_data(
     limit: int,
     cursor_column_name: str = "created_at",
 ) -> dict[str, Any]:
-    """Get a cursor-paginated response payload."""
+    """Builds a cursor-paginated response payload from fetched records.
+
+    Expects ``records`` to be queried with ``limit + 1`` items to determine
+    whether another page exists. Truncates the returned slice to ``limit`` and
+    formats the cursor value from the last included record when additional
+    rows are present.
+
+    Args:
+        records: List of record dictionaries returned from the database query.
+        limit: Maximum number of records to include in the current page.
+        cursor_column_name: Key in each record dictionary used to extract the
+            next pagination cursor. Defaults to ``"created_at"``.
+
+    Returns:
+        dict[str, Any]: A dictionary containing ``"data"`` (sliced to ``limit`` records)
+        and ``"metadata"`` with ``"limit"`` and ``"next_cursor"`` (ISO 8601 string
+        for ``datetime`` values, raw value otherwise, or ``None`` if on the
+        last page).
+    """
     formatted_cursor: str | None = None
     if len(records) > limit:
         raw_next_cursor = records[limit - 1][cursor_column_name]
@@ -99,7 +131,21 @@ def get_paginated_response_data(
 async def check_for_redis_cache_hit(
     cache_key: str, redis_client: Redis, logger: logging.Logger
 ) -> list[dict[str, Any]] | None:
-    """Check if the request hit the cache or not!"""
+    """Attempts to retrieve and deserialize cached records from Redis.
+
+    Queries Redis for ``cache_key`` and decodes the JSON payload using
+    ``orjson`` on a cache hit. Logs a warning and returns ``None`` if Redis is
+    unavailable or the cached payload is malformed.
+
+    Args:
+        cache_key: The Redis key to look up.
+        redis_client: Active asynchronous Redis client instance.
+        logger: Logger instance used to record cache hits and read warnings.
+
+    Returns:
+        list[dict[str, Any]] | None: The deserialized list of record dictionaries if found in Redis, or
+        ``None`` on a cache miss or read/deserialization failure.
+    """
     try:
         cached_data = await redis_client.get(cache_key)
         if cached_data:
@@ -110,7 +156,18 @@ async def check_for_redis_cache_hit(
 
 
 def get_records_from_result(result: Result[Any]) -> list[dict[str, Any]]:
-    """Convert a SQLAlchemy execution result into a list of plain dictionaries."""
+    """Converts a SQLAlchemy execution result into a list of plain dictionaries.
+
+    Extracts all row mappings from ``result`` and normalizes column keys to
+    strings.
+
+    Args:
+        result: SQLAlchemy ``Result`` object returned from executing a query.
+
+    Returns:
+        list[dict[str, Any]]: A list of dictionaries mapping string column names to their
+        corresponding row values.
+    """
     records: list[dict[str, Any]] = [
         {str(key): value for key, value in row.items()} for row in result.mappings().all()
     ]
@@ -125,7 +182,7 @@ async def write_to_redis_cache(  # pylint: disable=too-many-positional-arguments
     max_size_bytes: int = 1024 * 1024,
     ttl: int = 300,
 ) -> None:
-    """Cap the size of the payload to be cached in Redis!
+    """Cap the size of the payload to be cached in Redis.
 
     Args:
         payload (bytes): The serialized payload to be cached.

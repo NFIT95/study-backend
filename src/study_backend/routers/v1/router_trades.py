@@ -51,11 +51,11 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     """Fetch enriched trades records.
 
     Args:
-        request (Request): The incoming HTTP request.
-        db_request (InputTradeEnriched): The request payload.
-        pagination (CursorPaginationParams): Pagination parameters for the query.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        db_request: The request payload.
+        pagination: The pagination parameters for the query.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
@@ -111,11 +111,11 @@ async def get_deliveries_enriched(  # pylint: disable=too-many-positional-argume
     """Fetch enriched deliveries records.
 
     Args:
-        request (Request): The incoming HTTP request.
-        db_request (InputDeliveryEnriched): The request payload.
-        pagination (CursorPaginationParams): Pagination parameters for the query.
-        service (QueryService): The query service instance.
-        current_user (UserRecord): The currently authenticated user.
+        request: The incoming HTTP request.
+        db_request: The request payload.
+        pagination: The pagination parameters for the query.
+        service: The query service instance.
+        current_user: The currently authenticated user.
 
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.

@@ -186,7 +186,7 @@ class QueryService:
             cursor (datetime | None): timestamp value to resume the stream from a specific point.
 
         Yields:
-            row (dict[str, Any]): a single record as a dictionary.
+            (dict[str, Any]): a single record as a dictionary.
         """
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
@@ -217,7 +217,31 @@ class QueryService:
         limit: int = 1000,
         cursor: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Get relevant records from trades joined to products and counterparties."""
+        """Fetches trade records enriched with product and counterparty details.
+
+        Validates requested table and column names against metadata, checks
+        Redis for a cached result, and falls back to querying PostgreSQL by
+        joining ``oltp.trades`` with ``oltp.products`` and
+        ``oltp.counterparties`` ordered ascending by ``created_at``.
+
+        Args:
+            trades_to_select_cols: Column names to select from ``oltp.trades``.
+            products_to_select_cols: Column names to select from
+                ``oltp.products``.
+            counterparty_to_select_cols: Column names to select from
+                ``oltp.counterparties``.
+            direction_filter_values: Optional list of trade direction values
+                used to filter ``oltp.trades.direction``.
+            counterparty_id_filter_values: Optional list of counterparty IDs
+                used to filter ``oltp.trades.counterparty_id``.
+            limit: Maximum number of records to return. Defaults to 1000.
+            cursor: Optional ``created_at`` timestamp cursor; when provided,
+                only trades created strictly after this timestamp are returned.
+
+        Returns:
+            list[dict[str, Any]]: A list of dictionaries containing the selected columns labeled as
+            ``"<table_name>_<column_name>"``.
+        """
         table_specs: list[tuple[str, list[str]]] = [
             ("oltp.trades", trades_to_select_cols),
             ("oltp.products", products_to_select_cols),
@@ -410,8 +434,8 @@ class QueryService:
         """Insert one or more records into a single table and return the created rows.
 
         Args:
-            table_name (str): Target database table name.
-            records (list[dict[str, Any]]): Records to insert.
+            table_name: Target database table name.
+            records: Records to insert.
 
         Returns:
             list[dict[str, Any]]: Inserted records as plain dictionaries.
@@ -451,9 +475,9 @@ class QueryService:
         """Update a single record by ID and return the updated row.
 
         Args:
-            table_name (str): Target database table name.
-            record_id (int): Primary key ID of the record to update.
-            record (dict[str, Any]): Column-value pairs to update.
+            table_name: Target database table name.
+            record_id: Primary key ID of the record to update.
+            record: Column-value pairs to update.
 
         Returns:
             dict[str, Any]: The updated record as a plain dictionary.
@@ -503,8 +527,8 @@ class QueryService:
         """Delete a single record by ID and return the deleted row.
 
         Args:
-            table_name (str): Target database table name.
-            record_id (int): Primary key ID of the record to delete.
+            table_name: Target database table name.
+            record_id: Primary key ID of the record to delete.
 
         Returns:
             dict[str, Any]: The deleted record as a plain dictionary.

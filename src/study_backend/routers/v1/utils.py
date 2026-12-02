@@ -10,8 +10,8 @@ def check_table_names(table_name: str, service: QueryService) -> None:
     """Check if the provided table name is in the list of allowed tables.
 
     Args:
-        table_name (str): The name of the table to check.
-        service (QueryService): The query service instance.
+        table_name: The name of the table to check.
+        service: The query service instance.
 
     Raises:
         HTTPException: If the table name is not in the list of allowed tables.
@@ -26,8 +26,8 @@ def ensure_created_at_in_select_cols(select_cols: list[str], service: QueryServi
     """Ensure that 'created_at' is included in the list of selected columns.
 
     Args:
-        select_cols (list[str]): The list of columns to select from the table.
-        service (QueryService): The query service instance.
+        select_cols: The list of columns to select from the table.
+        service: The query service instance.
 
     Raises:
         HTTPException: If 'created_at' is not included in the list of selected columns.
