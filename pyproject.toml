@@ -11,7 +11,7 @@ dependencies = [
     "pydantic==2.12.5",
     "fastapi==0.165.0",
     "sqlalchemy==2.0.49",
-    "asyncpg==0.31",
+    "psycopg[binary]==3.3.9",
     "uvicorn==0.34.0",
     "starlette==1.6.0",
     "pydantic-settings (>=2.16.0,<3.0.0)",
