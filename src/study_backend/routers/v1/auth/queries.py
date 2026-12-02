@@ -15,6 +15,8 @@ from study_backend.routers.v1.auth.configs import AUTH_COLUMNS
 from study_backend.routers.v1.auth.schemas import UserInDB
 from study_backend.routers.v1.auth.utils import generate_cache_key
 
+logger = logging.getLogger(__name__)
+
 
 class AuthQueryService:
     """Handles read-through cached database queries for user authentication.
@@ -33,7 +35,6 @@ class AuthQueryService:
         redis_client: Redis,
         metadata: MetaData,
         auth_columns: tuple[str, ...] = AUTH_COLUMNS,
-        logger: logging.Logger | None = None,
     ) -> None:
         """Initializes the AuthQueryService.
 
@@ -50,7 +51,6 @@ class AuthQueryService:
         self.redis_client: Redis = redis_client
         self.metadata: MetaData = metadata
         self.auth_columns: tuple[str, ...] = auth_columns
-        self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     @db_retry_policy
     async def _fetch_user(
@@ -77,11 +77,11 @@ class AuthQueryService:
         try:
             cached_data = await self.redis_client.get(cache_key)
             if cached_data:
-                self.logger.info("CACHE HIT: retrieved auth user by %s", filter_col)
+                logger.info("CACHE HIT: retrieved auth user by %s", filter_col)
                 return UserInDB.model_validate_json(cached_data)
-            self.logger.info("CACHE MISS: no auth user found in cache by %s", filter_col)
+            logger.info("CACHE MISS: no auth user found in cache by %s", filter_col)
         except (RedisError, ValidationError, ValueError) as e:
-            self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
+            logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
         table: Table = self.metadata.tables["oltp.users"]
         cols_to_select: list[Label[Any]] = [
@@ -92,7 +92,7 @@ class AuthQueryService:
         row = result.mappings().first()
         if not row:
             return None
-        self.logger.info("CACHE MISS: retrieved user auth data from PostgreSQL!")
+        logger.info("CACHE MISS: retrieved user auth data from PostgreSQL!")
 
         user_record = UserInDB(
             user_uuid=row["users_user_uuid"],
@@ -107,7 +107,7 @@ class AuthQueryService:
                 name=cache_key, time=300, value=user_record.model_dump_json()
             )
         except RedisError as e:
-            self.logger.warning("Redis cache write failed, ignoring: %s", e)
+            logger.warning("Redis cache write failed, ignoring: %s", e)
 
         return user_record
 

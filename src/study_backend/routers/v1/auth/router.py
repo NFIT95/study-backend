@@ -1,6 +1,7 @@
 """Module to store the authentication router and endpoints!"""
 
 import asyncio
+import logging
 from datetime import timedelta
 from typing import Annotated
 
@@ -18,6 +19,8 @@ from study_backend.routers.v1.auth.schemas import Token, UserRecord
 from study_backend.routers.v1.auth.utils import create_access_token, verify_password
 
 router = APIRouter(tags=["Authentication"])
+
+logger = logging.getLogger(__name__)
 
 
 @router.post(
