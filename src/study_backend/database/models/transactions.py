@@ -12,8 +12,8 @@ from sqlalchemy import (
     Numeric,
     String,
     Table,
-    func,
 )
+from sqlalchemy.sql.functions import now
 
 from study_backend.database.metadata import metadata
 
@@ -72,7 +72,7 @@ trades_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the trade record was initially created in the system.",
     ),
@@ -139,7 +139,7 @@ shipments_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the shipment record was initially created in the system.",
     ),
@@ -217,7 +217,7 @@ deliveries_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the delivery record was initially created in the system.",
     ),
