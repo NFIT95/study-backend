@@ -1,8 +1,9 @@
 """Module to store database logistics models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, Numeric, String, Table, func
+from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, Numeric, String, Table
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql.functions import now
 
 from study_backend.database.metadata import metadata
 
@@ -26,14 +27,14 @@ transport_modes_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the transport mode was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
@@ -83,14 +84,14 @@ transport_assets_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the transport asset was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
@@ -122,14 +123,14 @@ carriers_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the carrier was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
