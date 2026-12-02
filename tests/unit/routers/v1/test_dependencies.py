@@ -72,7 +72,7 @@ def test_get_query_cursor_from_header_returns_none_when_missing_or_empty(
         ),
         (
             "2026-01-15T10:30:00",
-            datetime(2026, 1, 15, 10, 30, 0, tzinfo=UTC),
+            datetime(2026, 1, 15, 10, 30, 0),  # noqa: DTZ001
         ),
     ],
 )

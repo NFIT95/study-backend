@@ -27,11 +27,16 @@ def mock_async_engine() -> MagicMock:
 def mock_async_connection() -> MagicMock:
     """Creates a spec-enforced mock of SQLAlchemy's ``AsyncConnection``.
 
+    Explicitly binds ``AsyncMock`` to ``stream`` because SQLAlchemy declares it
+    as a synchronous method returning an awaitable ``AsyncResult``.
+
     Returns:
         MagicMock: An autospec mock conforming to the ``AsyncConnection``
         interface.
     """
-    return create_autospec(AsyncConnection, instance=True)
+    conn = create_autospec(AsyncConnection, instance=True)
+    conn.stream = AsyncMock()
+    return conn
 
 
 @pytest.fixture
