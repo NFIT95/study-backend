@@ -175,7 +175,7 @@ def get_records_from_result(result: Result[Any]) -> list[dict[str, Any]]:
     return records
 
 
-async def write_to_redis_cache(  # pylint: disable=too-many-positional-arguments
+async def write_to_redis_cache(
     payload: bytes,
     cache_key: str,
     redis_client: Redis,
