@@ -9,6 +9,7 @@ from uuid import UUID
 import jwt
 import pytest
 
+from study_backend.dependencies import limiter
 from study_backend.routers.v1.auth.dependencies import AuthQueryService, UserRecord
 from study_backend.routers.v1.auth.queries import UserInDB
 
@@ -116,3 +117,13 @@ def make_user_in_db(sample_user_uuid: UUID) -> Callable[..., UserInDB]:
         )
 
     return _factory
+
+
+@pytest.fixture(autouse=True)
+def disable_rate_limiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Disables the ``slowapi`` rate limiter for isolated router unit tests.
+
+    Args:
+        monkeypatch: Pytest fixture used to disable ``limiter.enabled``.
+    """
+    monkeypatch.setattr(limiter, "enabled", False)
