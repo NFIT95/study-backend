@@ -1,12 +1,14 @@
 """Shared offline mocks and fixtures for unit tests."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
 from fastapi import Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from study_backend.middleware import request_id_context
 
 
 @pytest.fixture
@@ -92,3 +94,17 @@ def make_request() -> Callable[..., Request]:
         return Request(scope)
 
     return _factory
+
+
+@pytest.fixture(autouse=True)
+def reset_request_id_context() -> Iterator[None]:
+    """Ensures ``request_id_context`` starts clean and is reset after each test.
+
+    Yields:
+        None: Control to the test with ``request_id_context`` set to ``None``.
+    """
+    token = request_id_context.set(None)
+    try:
+        yield
+    finally:
+        request_id_context.reset(token)
