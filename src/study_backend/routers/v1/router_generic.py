@@ -387,7 +387,7 @@ async def update_single_table_record(  # pylint: disable=too-many-positional-arg
     },
 )
 @limiter.limit("30/minute")
-async def delete_single_table_record(  # pylint: disable=too-many-positional-arguments
+async def delete_single_table_record(
     request: Request,  # noqa: ARG001
     table_name: Annotated[
         str,
