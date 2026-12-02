@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
+from fastapi import Request
 
 
 @pytest.fixture(autouse=True)
