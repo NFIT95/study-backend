@@ -30,11 +30,11 @@ router = APIRouter(tags=["Generic Records v1"])
 
 
 @router.get(
-    "/records/{table_name}",
+    "/create_records/{table_name}",
     status_code=status.HTTP_200_OK,
     summary="Query a single table",
     response_description="A JSON object containing the requested columns as a list of dictionaries.",
-    operation_id="get_generic_table_records",
+    operation_id="create_generic_table_records",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
@@ -67,7 +67,7 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     service: Annotated[QueryService, Depends(get_query_service)],
     current_user: Annotated[UserRecord, Depends(get_current_active_user)],  # noqa: ARG001
 ) -> dict[str, Any]:
-    """Fetch specific columns from a single table dynamically.
+    """Get specific columns from a single table dynamically.
 
     Args:
         request (Request): The incoming HTTP request.
@@ -100,11 +100,11 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
 
 
 @router.get(
-    "/records/{table_name}/stream",
+    "/create_records/{table_name}/stream",
     status_code=status.HTTP_200_OK,
     summary="Stream generic table records via SSE",
     response_description="A Server-Sent Events stream of database records.",
-    operation_id="stream_generic_table_records",
+    operation_id="stream_create_generic_table_records",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Invalid query parameters or duplicates requested."
@@ -212,7 +212,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
 
 
 @router.post(
-    "/records/{table_name}",
+    "/create_records/{table_name}",
     status_code=status.HTTP_201_CREATED,
     summary="Insert records into a single table",
     response_description="A JSON object containing the newly created records.",
@@ -281,7 +281,7 @@ async def create_single_table_records(  # pylint: disable=too-many-positional-ar
 
 
 @router.put(
-    "/records/{table_name}/{record_id}",
+    "/update_records/{table_name}/{record_id}",
     status_code=status.HTTP_200_OK,
     summary="Update a record in a single table",
     response_description="A JSON object containing the updated record.",
@@ -361,7 +361,7 @@ async def update_single_table_record(  # pylint: disable=too-many-positional-arg
 
 
 @router.delete(
-    "/records/{table_name}/{record_id}",
+    "/delete_records/{table_name}/{record_id}",
     status_code=status.HTTP_200_OK,
     summary="Delete a record from a single table",
     response_description="A JSON object containing the deleted record.",
