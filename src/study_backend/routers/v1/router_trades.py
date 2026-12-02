@@ -1,5 +1,6 @@
 """Module for trades database record API routes!"""
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -16,6 +17,8 @@ from study_backend.routers.v1.schemas import (
     InputTradeEnriched,
 )
 from study_backend.routers.v1.utils import ensure_created_at_in_select_cols
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Trades Records v1"])
 
@@ -61,7 +64,7 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
     """
     # created_at is necessary for trades columns only
-    ensure_created_at_in_select_cols(db_request.trades_to_select_cols, service)
+    ensure_created_at_in_select_cols(db_request.trades_to_select_cols)
 
     records: list[dict[str, Any]] = await service.get_trades_enriched(
         trades_to_select_cols=db_request.trades_to_select_cols,
@@ -121,7 +124,7 @@ async def get_deliveries_enriched(  # pylint: disable=too-many-positional-argume
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
     """
     # created_at is necessary for deliveries columns only
-    ensure_created_at_in_select_cols(db_request.deliveries_to_select_cols, service)
+    ensure_created_at_in_select_cols(db_request.deliveries_to_select_cols)
 
     records: list[dict[str, Any]] = await service.get_deliveries_enriched(
         deliveries_to_select_cols=db_request.deliveries_to_select_cols,

@@ -1,6 +1,7 @@
 """Module for generic database record API routes!"""
 
 import asyncio
+import logging
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -25,6 +26,8 @@ from study_backend.routers.v1.schemas import (
     InputUpdateRecord,
 )
 from study_backend.routers.v1.utils import check_table_names, ensure_created_at_in_select_cols
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Generic Records v1"])
 
@@ -80,8 +83,8 @@ async def get_single_table_records(  # pylint: disable=too-many-positional-argum
     Returns:
         dict[str, Any]: A dictionary containing the requested records and pagination metadata.
     """
-    check_table_names(table_name, service)
-    ensure_created_at_in_select_cols(db_request.select_cols, service)
+    check_table_names(table_name)
+    ensure_created_at_in_select_cols(db_request.select_cols)
 
     records: list[dict[str, Any]] = await service.get_all_records_from_one_table(
         table_name=table_name,
@@ -156,8 +159,8 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
     Raises:
         HTTPException: If the table name is not in the list of allowed tables or if 'created_at' is not included in the selected columns.
     """
-    check_table_names(table_name, service)
-    ensure_created_at_in_select_cols(db_request.select_cols, service)
+    check_table_names(table_name)
+    ensure_created_at_in_select_cols(db_request.select_cols)
 
     async def event_generator():
         try:
@@ -167,7 +170,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                 cursor=cursor_dt,
             ):
                 if await request.is_disconnected():
-                    service.logger.info("Client disconnected. Halting stream for %s.", table_name)
+                    logger.info("Client disconnected. Halting stream for %s.", table_name)
                     break
 
                 raw_cursor = row["created_at"]
@@ -181,21 +184,21 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
                 yield b"id: " + row_cursor_bytes + b"\ndata: " + json_bytes + b"\n\n"
 
         except asyncio.CancelledError:
-            service.logger.info("Stream cancelled for %s.", table_name)
+            logger.info("Stream cancelled for %s.", table_name)
             raise
 
         except KeyError as e:
-            service.logger.warning("Table or column not found: %s", e)
+            logger.warning("Table or column not found: %s", e)
             error_payload = orjson.dumps({"status": 404, "detail": "Table or column not found."})
             yield b"event: error\ndata: " + error_payload + b"\n\n"
 
         except ValueError as e:
-            service.logger.warning("Invalid stream query parameter: %s", e)
+            logger.warning("Invalid stream query parameter: %s", e)
             error_payload = orjson.dumps({"status": 400, "detail": str(e)})
             yield b"event: error\ndata: " + error_payload + b"\n\n"
 
         except SQLAlchemyError:
-            service.logger.exception("Database stream failed for %s", table_name)
+            logger.exception("Database stream failed for %s", table_name)
             error_payload = orjson.dumps(
                 {"status": 500, "detail": "An internal database error occurred."}
             )
@@ -263,7 +266,7 @@ async def create_single_table_records(  # pylint: disable=too-many-positional-ar
     Returns:
         dict[str, Any]: A dictionary containing the inserted records and metadata.
     """
-    check_table_names(table_name, service)
+    check_table_names(table_name)
 
     inserted_records: list[dict[str, Any]] = await service.insert_records_into_table(
         table_name=table_name,
@@ -342,7 +345,7 @@ async def update_single_table_record(  # pylint: disable=too-many-positional-arg
     Returns:
         dict[str, Any]: A dictionary containing the updated record and metadata.
     """
-    check_table_names(table_name, service)
+    check_table_names(table_name)
 
     updated_record: dict[str, Any] = await service.update_record_in_table(
         table_name=table_name,
@@ -420,7 +423,7 @@ async def delete_single_table_record(  # pylint: disable=too-many-positional-arg
     Returns:
         dict[str, Any]: A dictionary containing the deleted record and metadata.
     """
-    check_table_names(table_name, service)
+    check_table_names(table_name)
 
     deleted_record: dict[str, Any] = await service.delete_record_from_table(
         table_name=table_name,

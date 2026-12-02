@@ -28,6 +28,8 @@ from study_backend.routers.v1.queries_utils import (
     write_to_redis_cache,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class QueryMetadataInputsChecker:
     """Class to check for query SQLAlchemy metadata registry related inputs!"""
@@ -37,7 +39,6 @@ class QueryMetadataInputsChecker:
         metadata: MetaData,
         table_names: list[str],
         select_cols: list[list[str]],
-        logger: logging.Logger | None = None,
     ) -> None:
         """Check SQLAlchemy metadata registry related inputs!
 
@@ -45,12 +46,10 @@ class QueryMetadataInputsChecker:
             metadata (MetaData): SQLAlchemy global metadata registry.
             table_names (list[str]): names of the tables to query.
             select_cols (list[list[str]]): table names and cols to be selected from those tables.
-            logger (logging.Logger) = a custom logger, defaults to module logger if not passed.
         """
         self.metadata: MetaData = metadata
         self.table_names: list[str] = table_names
         self.select_cols: list[list[str]] = select_cols
-        self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     def check_if_tables_are_in_metadata(self) -> None:
         """Check whether table_names are in the SQLAlchemy metadata registry.
@@ -74,7 +73,7 @@ class QueryMetadataInputsChecker:
         """
         if len(self.table_names) != len(self.select_cols):
             error_msg: str = "table_names and select_cols MUST have the same length!"
-            self.logger.error(error_msg)
+            logger.error(error_msg)
             raise ResourceNotFoundError(error_msg)
 
         for table_name, select_cols_list in zip(self.table_names, self.select_cols):
@@ -88,7 +87,7 @@ class QueryMetadataInputsChecker:
                 error_msg: str = (
                     f"Invalid columns requested for table '{table_name}': {', '.join(invalid_cols)}"
                 )
-                self.logger.error(error_msg)
+                logger.error(error_msg)
                 raise ResourceNotFoundError(error_msg)
 
     def check_query_metadata_inputs(self) -> None:
@@ -103,7 +102,6 @@ class QueryService:
         connection: AsyncConnection,
         metadata: MetaData,
         redis_client: Redis,
-        logger: logging.Logger | None = None,
     ) -> None:
         """Query the OLTP data model!
 
@@ -111,12 +109,10 @@ class QueryService:
             connection (AsyncConnection): asynchronous connection to a db.
             metadata (MetaData): SQLAlchemy global metadata registry.
             redis_client (Redis): a client for the Redis cache.
-            logger (logging.Logger): a custom logger, defaults to module logger if not passed.
         """
         self.connection: AsyncConnection = connection
         self.metadata: MetaData = metadata
         self.redis_client: Redis = redis_client
-        self.logger: logging.Logger = logger if logger is not None else logging.getLogger(__name__)
 
     @db_retry_policy
     async def get_all_records_from_one_table(
@@ -144,7 +140,7 @@ class QueryService:
 
         cache_key: str = generate_cache_key(select_cols, limit, cursor, table_name)
 
-        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client)
         if cached_records is not None:
             return cached_records
 
@@ -160,7 +156,7 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
+        logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
@@ -168,10 +164,9 @@ class QueryService:
                 serialized_records,
                 cache_key,
                 self.redis_client,
-                self.logger,
             )
         except TypeError as e:
-            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
+            logger.warning("Failed to serialize records for Redis cache: %s", e)
 
         return records
 
@@ -204,7 +199,7 @@ class QueryService:
         async for row in all_records.mappings():
             yield {str(key): value for key, value in row.items()}
 
-        self.logger.info("SUCCESS: retrieved data from %s", table_name)
+        logger.info("SUCCESS: retrieved data from %s", table_name)
 
     @db_retry_policy
     async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments, too-many-locals
@@ -266,7 +261,7 @@ class QueryService:
             "oltp.trades_oltp.products_oltp.counterparties",
         )
 
-        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client)
         if cached_records is not None:
             return cached_records
 
@@ -304,15 +299,13 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
+        logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
-            await write_to_redis_cache(
-                serialized_records, cache_key, self.redis_client, self.logger
-            )
+            await write_to_redis_cache(serialized_records, cache_key, self.redis_client)
         except TypeError as e:
-            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
+            logger.warning("Failed to serialize records for Redis cache: %s", e)
 
         return records
 
@@ -368,7 +361,7 @@ class QueryService:
             "oltp.deliveries_oltp.trades_oltp.locations_oltp.shipments",
         )
 
-        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client, self.logger)
+        cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client)
         if cached_records is not None:
             return cached_records
 
@@ -414,15 +407,13 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        self.logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
+        logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
-            await write_to_redis_cache(
-                serialized_records, cache_key, self.redis_client, self.logger
-            )
+            await write_to_redis_cache(serialized_records, cache_key, self.redis_client)
         except TypeError as e:
-            self.logger.warning("Failed to serialize records for Redis cache: %s", e)
+            logger.warning("Failed to serialize records for Redis cache: %s", e)
 
         return records
 
@@ -462,7 +453,7 @@ class QueryService:
             raise InvalidRecordDataError(error_msg) from err
 
         inserted_records: list[dict[str, Any]] = get_records_from_result(result)
-        self.logger.info("INSERT: added %d record(s) into %s", len(inserted_records), table_name)
+        logger.info("INSERT: added %d record(s) into %s", len(inserted_records), table_name)
 
         return inserted_records
 
@@ -515,7 +506,7 @@ class QueryService:
             raise RecordNotFoundError(error_msg)
 
         updated_record: dict[str, Any] = updated_records[0]
-        self.logger.info("UPDATE: updated id=%s in %s", record_id, table_name)
+        logger.info("UPDATE: updated id=%s in %s", record_id, table_name)
 
         return updated_record
 
@@ -559,6 +550,6 @@ class QueryService:
             raise RecordNotFoundError(error_msg)
 
         deleted_record: dict[str, Any] = deleted_records[0]
-        self.logger.info("DELETE: deleted id=%s from %s", record_id, table_name)
+        logger.info("DELETE: deleted id=%s from %s", record_id, table_name)
 
         return deleted_record

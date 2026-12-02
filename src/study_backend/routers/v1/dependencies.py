@@ -1,5 +1,6 @@
 """Module to store API endpoint dependencies!"""
 
+import logging
 from datetime import datetime
 from typing import Annotated
 
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from study_backend.database.registry import metadata
 from study_backend.dependencies import get_db_connection, get_non_auth_redis_cache_client
 from study_backend.routers.v1.queries import QueryService
+
+logger = logging.getLogger(__name__)
 
 
 async def get_query_service(

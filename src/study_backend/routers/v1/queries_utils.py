@@ -12,6 +12,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import Result
 
+logger = logging.getLogger(__name__)
+
 
 def get_select_cols_and_filters(
     table_specs: Sequence[tuple[str, Sequence[str]]],
@@ -129,7 +131,7 @@ def get_paginated_response_data(
 
 
 async def check_for_redis_cache_hit(
-    cache_key: str, redis_client: Redis, logger: logging.Logger
+    cache_key: str, redis_client: Redis
 ) -> list[dict[str, Any]] | None:
     """Attempts to retrieve and deserialize cached records from Redis.
 
@@ -140,7 +142,6 @@ async def check_for_redis_cache_hit(
     Args:
         cache_key: The Redis key to look up.
         redis_client: Active asynchronous Redis client instance.
-        logger: Logger instance used to record cache hits and read warnings.
 
     Returns:
         list[dict[str, Any]] | None: The deserialized list of record dictionaries if found in Redis, or
@@ -178,7 +179,6 @@ async def write_to_redis_cache(  # pylint: disable=too-many-positional-arguments
     payload: bytes,
     cache_key: str,
     redis_client: Redis,
-    logger: logging.Logger,
     max_size_bytes: int = 1024 * 1024,
     ttl: int = 300,
 ) -> None:
