@@ -12,7 +12,21 @@ from study_backend.settings import auth_settings
 
 
 def verify_password(plain_password: str, hashed_password: str | None) -> bool:
-    """Verifies a password, neutralizing timing attacks if the user doesn't exist."""
+    """Verifies a plaintext password against a stored hash while mitigating timing attacks.
+
+    Performs a dummy hash verification when ``hashed_password`` is ``None`` so
+    execution time remains constant regardless of whether the user exists.
+
+    Args:
+        plain_password: The raw plaintext password supplied during
+            authentication.
+        hashed_password: The stored password hash, or ``None`` if no matching
+            user record was found.
+
+    Returns:
+        ``True`` if ``hashed_password`` is provided and matches
+        ``plain_password``; ``False`` otherwise.
+    """
     if hashed_password is None:
         password_hash.verify(plain_password, DUMMY_HASH)
         return False
@@ -20,12 +34,31 @@ def verify_password(plain_password: str, hashed_password: str | None) -> bool:
 
 
 def get_password_hash(password: str) -> str:
-    """Hashes a password for database storage."""
+    """Generates a secure cryptographic hash of a plaintext password.
+
+    Args:
+        password: The raw plaintext password to hash.
+
+    Returns:
+        str: The hashed password string formatted for database storage.
+    """
     return password_hash.hash(password)
 
 
 def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
-    """Generates a signed JWT token."""
+    """Generates a signed JSON Web Token (JWT) with an expiration claim.
+
+    Copies the input payload, adds an ``exp`` timestamp in UTC, and signs the
+    token using the configured JWT secret key and algorithm.
+
+    Args:
+        data: Claims dictionary to encode into the JWT payload.
+        expires_delta: Optional duration until token expiration. Defaults to
+            15 minutes if not provided.
+
+    Returns:
+        str: The encoded and signed JWT string.
+    """
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(UTC) + expires_delta
@@ -43,10 +76,8 @@ def generate_cache_key(filter_col: str, value: str | UUID) -> str:
     """Generate a unique cache key for the query based on selected columns, limit, cursor, and table name.
 
     Args:
-        select_cols (list[str]): The list of columns to select from the table.
-        limit (int): The maximum number of records to retrieve.
-        cursor (datetime | None): The cursor for pagination, if any.
-        table_name (str): The name of the database table.
+        filter_col: The column to filter by.
+        value: The value to filter by.
 
     Returns:
         str: A unique cache key for the query.

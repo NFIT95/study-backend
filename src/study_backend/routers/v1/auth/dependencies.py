@@ -24,7 +24,23 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/v1/auth/login")
 async def get_current_user_token(
     token: Annotated[str, Depends(oauth2_scheme)],
 ) -> TokenData:
-    """Decodes the JWT and validates its structural integrity."""
+    """Decodes a JWT bearer token and validates its structural integrity.
+
+    Verifies the token signature, expiration, and required claims (``exp`` and
+    ``sub``), then parses the subject claim into a ``UUID``.
+
+    Args:
+        token: Bearer JWT extracted from the ``Authorization`` header via
+            ``oauth2_scheme``.
+
+    Returns:
+        TokenData: A ``TokenData`` instance containing the authenticated user's ``UUID``.
+
+    Raises:
+        HTTPException: With status ``401 Unauthorized`` if the token has
+            expired, fails signature or claim validation, or contains an
+            invalid ``sub`` UUID.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -58,7 +74,18 @@ async def get_auth_query_service(
     connection: Annotated[AsyncConnection, Depends(get_db_connection)],
     auth_redis_cache_client: Annotated[Redis, Depends(get_auth_redis_cache_client)],
 ) -> AuthQueryService:
-    """Injects the database and redis connections into the AuthQueryService."""
+    """Provides an ``AuthQueryService`` instance with injected dependencies.
+
+    Args:
+        connection: Active asynchronous SQLAlchemy database connection
+            provided by ``get_db_connection``.
+        auth_redis_cache_client: Redis client used for authentication caching,
+            provided by ``get_auth_redis_cache_client``.
+
+    Returns:
+        An ``AuthQueryService`` instance configured with the database
+        connection, Redis client, and SQLAlchemy ``metadata``.
+    """
     return AuthQueryService(
         connection=connection, redis_client=auth_redis_cache_client, metadata=metadata
     )
@@ -72,8 +99,8 @@ async def get_current_active_user(
     Fetches the current user based on the decoded JWT and verifies their account is active!
 
     Args:
-        token_data (TokenData): The validated JWT payload containing the user_uuid.
-        auth_service (AuthQueryService): Injected service for auth-specific DB operations.
+        token_data: The validated JWT payload containing the user_uuid.
+        auth_service: Injected service for auth-specific DB operations.
 
     Raises:
         HTTPException (401): If the user_uuid in the token no longer exists in the database.

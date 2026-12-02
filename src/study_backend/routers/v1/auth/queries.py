@@ -1,13 +1,13 @@
 """Module to store auth focused async queries for database workloads!"""
 
 import logging
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import MetaData, Table, select
+from sqlalchemy import Label, MetaData, Table, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from study_backend.policies import db_retry_policy
@@ -17,7 +17,15 @@ from study_backend.routers.v1.auth.utils import generate_cache_key
 
 
 class AuthQueryService:
-    """Service class handling database queries specifically for authentication!"""
+    """Handles read-through cached database queries for user authentication.
+
+    Attributes:
+        connection: Active asynchronous SQLAlchemy database connection.
+        redis_client: Redis client used for caching authentication user records.
+        metadata: SQLAlchemy ``MetaData`` registry containing table definitions.
+        auth_columns: Tuple of column names selected from ``oltp.users``.
+        logger: Logger instance used for cache hit/miss and error reporting.
+    """
 
     def __init__(  # pylint: disable=too-many-positional-arguments
         self,
@@ -27,6 +35,17 @@ class AuthQueryService:
         auth_columns: tuple[str, ...] = AUTH_COLUMNS,
         logger: logging.Logger | None = None,
     ) -> None:
+        """Initializes the AuthQueryService.
+
+        Args:
+            connection: Active asynchronous SQLAlchemy database connection.
+            redis_client: Redis client used for caching user records.
+            metadata: SQLAlchemy ``MetaData`` registry containing ``oltp.users``.
+            auth_columns: Tuple of column names to fetch from ``oltp.users``.
+                Defaults to ``AUTH_COLUMNS``.
+            logger: Optional logger instance. Defaults to a module-level logger
+                if not provided.
+        """
         self.connection: AsyncConnection = connection
         self.redis_client: Redis = redis_client
         self.metadata: MetaData = metadata
@@ -39,6 +58,20 @@ class AuthQueryService:
         filter_col: Literal["username", "user_uuid"],
         value: str | UUID,
     ) -> UserInDB | None:
+        """Fetches a user record using a read-through Redis cache over PostgreSQL.
+
+        Checks Redis first; on a cache miss or read failure, queries
+        ``oltp.users`` and populates the cache with a 300-second TTL.
+
+        Args:
+            filter_col: The column in ``oltp.users`` to filter by (``"username"``
+                or ``"user_uuid"``).
+            value: The username string or user ``UUID`` to look up.
+
+        Returns:
+            A ``UserInDB`` model if a matching user exists, or ``None`` if not
+            found.
+        """
         cache_key: str = generate_cache_key(filter_col, value)
 
         try:
@@ -51,7 +84,9 @@ class AuthQueryService:
             self.logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
         table: Table = self.metadata.tables["oltp.users"]
-        cols_to_select = [table.c[col].label(f"users_{col}") for col in self.auth_columns]
+        cols_to_select: list[Label[Any]] = [
+            table.c[col].label(f"users_{col}") for col in self.auth_columns
+        ]
         query = select(*cols_to_select).where(table.c[filter_col] == value)
         result = await self.connection.execute(query)
         row = result.mappings().first()
@@ -77,9 +112,23 @@ class AuthQueryService:
         return user_record
 
     async def get_user_by_username(self, username: str) -> UserInDB | None:
-        """Fetch a user by username."""
+        """Fetches an authentication user record by username.
+
+        Args:
+            username: The unique login name or email address of the user.
+
+        Returns:
+            A ``UserInDB`` instance if found, or ``None`` otherwise.
+        """
         return await self._fetch_user("username", username)
 
     async def get_user_by_uuid(self, user_uuid: UUID) -> UserInDB | None:
-        """Fetch a user by UUID."""
+        """Fetches an authentication user record by UUID.
+
+        Args:
+            user_uuid: The external ``UUID`` identifying the user.
+
+        Returns:
+            A ``UserInDB`` instance if found, or ``None`` otherwise.
+        """
         return await self._fetch_user("user_uuid", user_uuid)
