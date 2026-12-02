@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
