@@ -1,11 +1,12 @@
 """Shared offline mocks and fixtures for unit tests."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
 from fastapi import Request
+from fastapi.responses import StreamingResponse
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -125,3 +126,46 @@ def reset_request_id_context() -> Iterator[None]:
         yield
     finally:
         request_id_context.reset(token)
+
+
+@pytest.fixture
+def make_async_row_stream() -> Callable[..., AsyncIterator[dict[str, Any]]]:
+    """Provides a factory for async row generators backing SSE streaming mocks.
+
+    Returns:
+        Callable[..., AsyncIterator[dict[str, Any]]]: A factory accepting a
+        list of row dicts and an optional trailing exception to raise after
+        yielding all rows.
+    """
+
+    async def _stream(
+        rows: list[dict[str, Any]],
+        error: BaseException | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        for row in rows:
+            yield row
+        if error is not None:
+            raise error
+
+    return _stream
+
+
+@pytest.fixture
+def collect_stream_chunks() -> Callable[[StreamingResponse], Awaitable[list[bytes]]]:
+    """Provides a helper coroutine to drain a ``StreamingResponse`` into ``bytes`` chunks.
+
+    Returns:
+        Callable[[StreamingResponse], Awaitable[list[bytes]]]: An async helper
+        that consumes ``response.body_iterator`` and returns all emitted chunks.
+    """
+
+    async def _collect(response: StreamingResponse) -> list[bytes]:
+        chunks: list[bytes] = []
+        async for chunk in response.body_iterator:
+            if isinstance(chunk, str):
+                chunks.append(chunk.encode("utf-8"))
+            else:
+                chunks.append(bytes(chunk))
+        return chunks
+
+    return _collect
