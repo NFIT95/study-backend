@@ -28,7 +28,7 @@ class AuthQueryService:
         auth_columns: Tuple of column names selected from ``oltp.users``.
     """
 
-    def __init__(  # pylint: disable=too-many-positional-arguments
+    def __init__(
         self,
         connection: AsyncConnection,
         redis_client: Redis,
