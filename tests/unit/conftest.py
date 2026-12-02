@@ -4,6 +4,7 @@ from collections.abc import Callable
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
+from fastapi import Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -56,3 +57,38 @@ def mock_redis_client(make_mock_redis_client: Callable[[], MagicMock]) -> MagicM
         MagicMock: An autospec mock conforming to the ``Redis`` interface.
     """
     return make_mock_redis_client()
+
+
+@pytest.fixture
+def make_request() -> Callable[..., Request]:
+    """Provides a factory for constructing minimal ASGI-backed ``Request`` objects.
+
+    Returns:
+        Callable[..., Request]: A factory accepting optional ``method``,
+        ``path``, and ``headers`` keyword arguments and returning a
+        ``fastapi.Request`` instance.
+    """
+
+    def _factory(
+        method: str = "GET",
+        path: str = "/v1/trades",
+        headers: dict[str, str] | None = None,
+    ) -> Request:
+        raw_headers = [
+            (key.lower().encode("latin-1"), value.encode("latin-1"))
+            for key, value in (headers or {}).items()
+        ]
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("utf-8"),
+            "query_string": b"",
+            "headers": raw_headers,
+        }
+        return Request(scope)
+
+    return _factory

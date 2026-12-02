@@ -1,4 +1,4 @@
-"""Unit tests for FastAPI application lifespan and core dependency providers."""
+"""Module to store unit tests for FastAPI application lifespan and core dependency providers."""
 
 import logging
 from collections.abc import Callable

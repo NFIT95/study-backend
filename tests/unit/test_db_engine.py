@@ -1,4 +1,4 @@
-"""Unit tests for the DbEngine lifecycle manager."""
+"""Module to store unit tests for the DbEngine lifecycle manager."""
 
 import logging
 from unittest.mock import MagicMock
