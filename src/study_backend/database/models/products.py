@@ -1,7 +1,8 @@
 """Module to store database products models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, String, Table, func
+from sqlalchemy import Column, DateTime, ForeignKey, Identity, Integer, String, Table
+from sqlalchemy.sql.functions import now
 
 from study_backend.database.metadata import metadata
 
@@ -25,14 +26,14 @@ commodities_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the commodity was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
@@ -64,14 +65,14 @@ units_of_measure_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the unit of measure was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
@@ -122,14 +123,14 @@ products_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the product was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
