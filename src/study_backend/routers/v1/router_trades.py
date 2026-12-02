@@ -44,7 +44,7 @@ router = APIRouter(tags=["Trades Records v1"])
     },
 )
 @limiter.limit("60/minute")
-async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
+async def get_trades_enriched(
     request: Request,  # noqa: ARG001
     db_request: Annotated[InputTradeEnriched, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
@@ -104,7 +104,7 @@ async def get_trades_enriched(  # pylint: disable=too-many-positional-arguments
     },
 )
 @limiter.limit("60/minute")
-async def get_deliveries_enriched(  # pylint: disable=too-many-positional-arguments
+async def get_deliveries_enriched(
     request: Request,  # noqa: ARG001
     db_request: Annotated[InputDeliveryEnriched, Query()],
     pagination: Annotated[CursorPaginationParams, Query()],
