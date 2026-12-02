@@ -1,9 +1,12 @@
 """Module to store global configs for database workloads!"""
 
+import logging
 from typing import TypedDict
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class RedisTLSKwargs(TypedDict, total=False):

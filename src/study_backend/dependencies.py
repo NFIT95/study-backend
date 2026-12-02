@@ -38,13 +38,21 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Manages the startup and shutdown lifecycle of the FastAPI app.
+    """Manages startup and graceful shutdown of the FastAPI application's resources.
+
+    On startup, initializes the asynchronous PostgreSQL database engine and
+    attaches TLS-configured Redis clients for authentication and general query
+    caching to ``app.state``, marking ``app.state.is_started`` as ``True`` once
+    ready. On shutdown, marks the application as not started and closes the
+    database connection pool and both Redis clients, logging any teardown
+    errors without interrupting cleanup of remaining resources.
 
     Args:
-        app (FastAPI): The FastAPI application instance.
+        app: The FastAPI application instance whose ``state`` stores the
+            readiness flag and Redis client instances.
 
     Yields:
-        None: Manages the startup and teardown of DB and Redis clients.
+        Control back to FastAPI while the application serves requests.
     """
     app.state.is_started = False
     db_engine.initialize_db_async_engine()
@@ -102,7 +110,7 @@ async def get_db_connection() -> AsyncGenerator[AsyncConnection]:
         RuntimeError: If the database engine is not initialized.
 
     Yields:
-        AsyncConnection: An asynchronous database connection.
+        An asynchronous database connection.
     """
     engine: AsyncEngine | None = db_engine.async_db_engine
     if engine is None:

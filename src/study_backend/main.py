@@ -9,15 +9,6 @@ from redis.asyncio import Redis
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-
-from study_backend.logger import setup_logging
-from study_backend.utils import (
-    check_postgres,
-    check_redis,
-)
-
-setup_logging()
-
 from sqlalchemy.exc import SQLAlchemyError
 
 from study_backend.dependencies import (
@@ -41,10 +32,15 @@ from study_backend.exceptions import (
     RecordNotFoundError,
     ResourceNotFoundError,
 )
+from study_backend.logger import setup_logging
 from study_backend.middleware import CorrelationIdMiddleware
 from study_backend.routers.v1.auth.router import router as router_auth_v1
 from study_backend.routers.v1.router_generic import router as router_generic_v1
 from study_backend.routers.v1.router_trades import router as router_trades_1
+from study_backend.utils import (
+    check_postgres,
+    check_redis,
+)
 
 app = FastAPI(title="Study Backend API", version="0.1.0", lifespan=lifespan)
 app.include_router(router_generic_v1, prefix="/v1")
@@ -62,6 +58,8 @@ app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
 app.add_exception_handler(RecordConflictError, record_conflict_handler)
 app.add_exception_handler(InvalidRecordDataError, invalid_record_data_handler)
 app.add_exception_handler(RecordNotFoundError, record_not_found_handler)
+
+setup_logging()
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +109,7 @@ async def readiness_check(
     """Checks if the API can serve traffic. Fails if either the Postgresql database server or the Redis cache server is unreachable.
 
     Args:
-        response (Response): The FastAPI Response object to set the status code.
+        response: The FastAPI Response object to set the status code.
 
     Returns:
         dict[str, str]: A JSON object indicating the health status of the Postgresql database and of the Redis cache server connectivity.

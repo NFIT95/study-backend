@@ -7,6 +7,8 @@ from typing import Any
 
 request_id_context: ContextVar[str] = ContextVar("request_id", default="system")
 
+logger = logging.getLogger(__name__)
+
 
 class CorrelationIdFilter(logging.Filter):  # pylint: disable=too-few-public-methods
     """A logging filter that injects a correlation ID into log records!"""
@@ -15,7 +17,7 @@ class CorrelationIdFilter(logging.Filter):  # pylint: disable=too-few-public-met
         """Modifies the log record to include the current correlation ID.
 
         Args:
-            record (logging.LogRecord): The standard library log record being processed.
+            record: The standard library log record being processed.
 
         Returns:
             bool: Always True to ensure the log record is successfully emitted.
