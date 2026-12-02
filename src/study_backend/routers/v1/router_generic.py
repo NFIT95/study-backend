@@ -238,7 +238,7 @@ async def get_single_table_records_stream(  # pylint: disable=too-many-positiona
     },
 )
 @limiter.limit("30/minute")
-async def create_single_table_records(  # pylint: disable=too-many-positional-arguments
+async def create_single_table_records(
     request: Request,  # noqa: ARG001
     table_name: Annotated[
         str,
