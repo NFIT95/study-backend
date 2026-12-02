@@ -561,6 +561,7 @@ def upgrade() -> None:
         sa.Column(
             "id",
             sa.Integer(),
+            sa.Identity(start=1),
             nullable=False,
             comment="Unique internal identifier for the executed trade.",
         ),
