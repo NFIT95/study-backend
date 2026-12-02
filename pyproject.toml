@@ -125,7 +125,7 @@ reportUnusedVariable = false
 jobs = 0
 py-version = "3.13"
 extension-pkg-whitelist = ["orjson"]
-ignore-paths = ["alembic/.*"]
+ignore-paths = ["alembic/.*", "tests/.*"]
 
 [tool.pylint.classes]
 defining-attr-methods = ["__init__"]
@@ -177,5 +177,6 @@ exclude_dirs = [
     ".venv",
     ".ruff_cache",
     ".github",
-    "alembic"
+    "alembic",
+    "tests"
 ]

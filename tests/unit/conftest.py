@@ -1,0 +1,58 @@
+"""Shared offline mocks and fixtures for unit tests."""
+
+from collections.abc import Callable
+from unittest.mock import MagicMock, create_autospec
+
+import pytest
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+
+@pytest.fixture
+def mock_async_engine() -> MagicMock:
+    """Creates a spec-enforced mock of SQLAlchemy's ``AsyncEngine``.
+
+    Returns:
+        MagicMock: An autospec mock conforming to the ``AsyncEngine``
+        interface.
+    """
+    return create_autospec(AsyncEngine, instance=True)
+
+
+@pytest.fixture
+def mock_async_connection() -> MagicMock:
+    """Creates a spec-enforced mock of SQLAlchemy's ``AsyncConnection``.
+
+    Returns:
+        MagicMock: An autospec mock conforming to the ``AsyncConnection``
+        interface.
+    """
+    return create_autospec(AsyncConnection, instance=True)
+
+
+@pytest.fixture
+def make_mock_redis_client() -> Callable[[], MagicMock]:
+    """Provides a factory for creating independent spec-enforced Redis mocks.
+
+    Returns:
+        Callable[[], MagicMock]: A zero-argument factory returning a new
+        autospec ``Redis`` client mock on each call.
+    """
+
+    def _factory() -> MagicMock:
+        return create_autospec(Redis, instance=True)
+
+    return _factory
+
+
+@pytest.fixture
+def mock_redis_client(make_mock_redis_client: Callable[[], MagicMock]) -> MagicMock:
+    """Creates a single spec-enforced mock of ``redis.asyncio.Redis``.
+
+    Args:
+        make_mock_redis_client: Factory fixture for creating Redis client mocks.
+
+    Returns:
+        MagicMock: An autospec mock conforming to the ``Redis`` interface.
+    """
+    return make_mock_redis_client()

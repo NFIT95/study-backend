@@ -15,16 +15,10 @@ class DbEngine:
     Attributes:
         async_db_engine: The active SQLAlchemy ``AsyncEngine`` instance, or
             ``None`` if not yet initialized.
-        logger: Logger instance used for lifecycle and error reporting.
     """
 
     def __init__(self) -> None:
-        """Initializes the DbEngine manager.
-
-        Args:
-            logger: Optional logger instance. Defaults to a module-level logger
-                if not provided.
-        """
+        """Initializes the DbEngine manager!"""
         self.async_db_engine: AsyncEngine | None = None
 
     def initialize_db_async_engine(self) -> None:
