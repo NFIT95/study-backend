@@ -1,7 +1,8 @@
 """Module to store database parties models for oltp workloads!"""
 # pylint: disable=duplicate-code
 
-from sqlalchemy import Column, DateTime, Identity, Integer, Numeric, String, Table, func
+from sqlalchemy import Column, DateTime, Identity, Integer, Numeric, String, Table
+from sqlalchemy.sql.functions import now
 
 from study_backend.database.metadata import metadata
 
@@ -38,14 +39,14 @@ counterparties_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the counterparty was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
@@ -83,14 +84,14 @@ locations_table = Table(
     Column(
         "created_at",
         DateTime(timezone=True),
-        server_default=func.now(),  # pylint: disable=not-callable
+        server_default=now(),
         nullable=False,
         comment="Timestamp of when the location was first added to the system.",
     ),
     Column(
         "updated_at",
         DateTime(timezone=True),
-        onupdate=func.now(),  # pylint: disable=not-callable
+        onupdate=now(),
         nullable=True,
         comment="Timestamp of the most recent modification to this record.",
     ),
