@@ -10,11 +10,11 @@ services:
   db:
     container_name: !reset null
     restart: "no"
-    ports: !reset
+    ports: !override
       - "5432"
     tmpfs:
       - /var/lib/postgresql/data
-    volumes: !reset
+    volumes: !override
       - ./certs/postgres.crt:/tmp/certs/postgres.crt:ro
       - ./certs/postgres.key:/tmp/certs/postgres.key:ro
       - ./certs/ca.crt:/tmp/certs/ca.crt:ro
@@ -23,5 +23,5 @@ services:
   redis:
     container_name: !reset null
     restart: "no"
-    ports:
+    ports: !override
       - "6379"
