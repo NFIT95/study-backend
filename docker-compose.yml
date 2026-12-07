@@ -29,6 +29,8 @@ services:
       - REDIS_CA_CERT=/etc/ssl/redis/ca.crt
       - REDIS_CLIENT_CERT=/etc/ssl/redis/client.crt
       - REDIS_CLIENT_KEY=/etc/ssl/redis/client.key
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
     ports:
       - "8000:8000"
     volumes:

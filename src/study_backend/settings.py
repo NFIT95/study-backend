@@ -52,7 +52,7 @@ class AuthSettings(BaseSettings):
 
     jwt_secret_key: str = Field(
         default="strange_key",
-        description="The REST API endpoints JWT secrey key.",
+        description="The REST API endpoints JWT secret key.",
         alias="JWT_SECRET_KEY",
     )
 
@@ -60,6 +60,13 @@ class AuthSettings(BaseSettings):
         default="HS256",
         description="The JWT encrypting algorithm.",
         alias="JWT_ALGORITHM",
+    )
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
     )
 
 

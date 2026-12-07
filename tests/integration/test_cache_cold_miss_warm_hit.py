@@ -41,7 +41,7 @@ async def test_cold_miss_populates_non_auth_redis_and_warm_hit_serves_cached_val
     keys = await non_auth_redis.keys("non_auth:study_backend:v1:records:oltp.units_of_measure:*")
     assert len(keys) == 1
     ttl = await non_auth_redis.ttl(keys[0])
-    assert 0 < ttl <= 300
+    assert 0 < ttl <= 180
 
     # mutate row directly in postgres bypassing api and cache invalidation
     direct_db_value = "Mutated Directly In Postgres"

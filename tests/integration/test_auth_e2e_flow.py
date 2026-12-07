@@ -41,7 +41,7 @@ async def test_login_me_and_protected_route_with_auth_redis_caching(
     username_cache_key = generate_cache_key("username", username)
     assert await auth_redis.exists(username_cache_key) == 1
     username_ttl = await auth_redis.ttl(username_cache_key)
-    assert 0 < username_ttl <= 300
+    assert 0 < username_ttl <= 180
 
     # fetch profile via /v1/auth/me using the issued token
     headers = {"Authorization": f"Bearer {access_token}"}
@@ -56,7 +56,7 @@ async def test_login_me_and_protected_route_with_auth_redis_caching(
     uuid_cache_key = generate_cache_key("user_uuid", user_uuid)
     assert await auth_redis.exists(uuid_cache_key) == 1
     uuid_ttl = await auth_redis.ttl(uuid_cache_key)
-    assert 0 < uuid_ttl <= 300
+    assert 0 < uuid_ttl <= 180
 
     # access a protected data endpoint using the same bearer token
     data_resp = await app_client.get(
