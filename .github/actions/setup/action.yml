@@ -22,7 +22,7 @@ runs:
       shell: bash
 
     - name: Upgrade tooling packages in system environment
-      run: pip install --upgrade "pip=26.3" "dulwich=1.2.22"
+      run: pip install --upgrade "pip==26.3" "dulwich==1.2.22"
       shell: bash
 
     - name: Install dependencies
