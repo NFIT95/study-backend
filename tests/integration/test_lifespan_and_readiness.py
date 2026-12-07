@@ -75,7 +75,7 @@ async def test_readiness_returns_503_when_redis_is_unreachable_while_liveness_st
         assert ready_resp.json() == {
             "status": "not_ready",
             "database": "connected",
-            "redis": "disconnected",
+            "redis": "non-auth redis cache server disconnected",
         }
     finally:
         app.state.non_auth_redis_cache_client = original_client

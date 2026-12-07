@@ -151,7 +151,7 @@ async def readiness_check(
         check_redis(auth_redis_cache_client, non_auth_redis_cache_client),
     )
 
-    if pg_status == "disconnected" or redis_status == "disconnected":
+    if pg_status != "connected" or redis_status != "connected":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "not_ready", "database": pg_status, "redis": redis_status}
 
