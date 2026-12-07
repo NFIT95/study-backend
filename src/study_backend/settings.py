@@ -1,12 +1,9 @@
 """Module to store global configs for database workloads!"""
 
-import logging
 from typing import TypedDict
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-logger = logging.getLogger(__name__)
 
 
 class RedisTLSKwargs(TypedDict, total=False):
@@ -20,6 +17,7 @@ class DatabaseSettings(BaseSettings):
     """Settings for REST API databases!"""
 
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
+    db_echo: bool = Field(default=False, alias="DB_ECHO")
     auth_redis_cache_url: str = Field(alias="AUTH_REDIS_CACHE_URL")
     non_auth_redis_cache_url: str = Field(alias="NON_AUTH_REDIS_CACHE_URL")
     rate_limit_redis_cache_url: str = Field(alias="RATE_LIMIT_REDIS_CACHE_URL")

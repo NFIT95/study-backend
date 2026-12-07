@@ -57,7 +57,7 @@ def test_initialize_db_async_engine_success(
         max_overflow=10,
         pool_timeout=30,
         pool_pre_ping=True,
-        echo=True,
+        echo=False,
     )
     assert "Initializing async database engine..." in caplog.messages
     assert "Async database engine initialized successfully." in caplog.messages

@@ -1,5 +1,6 @@
 """Module to store unit tests for PostgreSQL and Redis health-check utilities."""
 
+import logging
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
@@ -64,23 +65,27 @@ async def test_check_postgres_returns_disconnected_on_execute_error(
     mock_async_engine: MagicMock,
     mock_async_connection: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     db_error: Exception,
 ) -> None:
-    """Verifies handled query execution errors return ``"disconnected"``.
+    """Verifies handled query execution errors log a warning and return ``"disconnected"``.
 
     Args:
         mock_async_engine: Autospec ``AsyncEngine`` mock.
         mock_async_connection: Autospec ``AsyncConnection`` mock configured to fail.
         monkeypatch: Pytest fixture used to patch ``db_engine.async_db_engine``.
+        caplog: Pytest fixture used to capture emitted log records.
         db_error: Expected exception raised by ``conn.execute``.
     """
     mock_async_connection.execute.side_effect = db_error
     mock_async_engine.connect.return_value.__aenter__.return_value = mock_async_connection
     monkeypatch.setattr(utils_module.db_engine, "async_db_engine", mock_async_engine)
 
-    status = await check_postgres()
+    with caplog.at_level(logging.WARNING, logger="study_backend.utils"):
+        status = await check_postgres()
 
     assert status == "disconnected"
+    assert any("PostgreSQL readiness check failed:" in msg for msg in caplog.messages)
 
 
 @pytest.mark.parametrize(
@@ -95,21 +100,25 @@ async def test_check_postgres_returns_disconnected_on_execute_error(
 async def test_check_postgres_returns_disconnected_on_connect_error(
     mock_async_engine: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     connect_error: Exception,
 ) -> None:
-    """Verifies handled connection acquisition errors return ``"disconnected"``.
+    """Verifies handled connection acquisition errors log a warning and return ``"disconnected"``.
 
     Args:
         mock_async_engine: Autospec ``AsyncEngine`` mock configured to fail on connect.
         monkeypatch: Pytest fixture used to patch ``db_engine.async_db_engine``.
+        caplog: Pytest fixture used to capture emitted log records.
         connect_error: Expected exception raised when entering ``engine.connect()``.
     """
     mock_async_engine.connect.return_value.__aenter__.side_effect = connect_error
     monkeypatch.setattr(utils_module.db_engine, "async_db_engine", mock_async_engine)
 
-    status = await check_postgres()
+    with caplog.at_level(logging.WARNING, logger="study_backend.utils"):
+        status = await check_postgres()
 
     assert status == "disconnected"
+    assert any("PostgreSQL readiness check failed:" in msg for msg in caplog.messages)
 
 
 async def test_check_postgres_propagates_unexpected_error(
@@ -177,23 +186,27 @@ async def test_check_redis_returns_auth_disconnected_when_auth_client_is_none(
 )
 async def test_check_redis_returns_auth_disconnected_on_auth_ping_error(
     make_mock_redis_client: Callable[[], MagicMock],
+    caplog: pytest.LogCaptureFixture,
     redis_error: Exception,
 ) -> None:
-    """Verifies handled auth Redis ping errors short-circuit and report auth failure.
+    """Verifies handled auth Redis ping errors log a warning, short-circuit, and report failure.
 
     Args:
         make_mock_redis_client: Factory fixture for creating autospec Redis mocks.
+        caplog: Pytest fixture used to capture emitted log records.
         redis_error: Expected exception raised by ``auth_client.ping``.
     """
     auth_client = make_mock_redis_client()
     non_auth_client = make_mock_redis_client()
     auth_client.ping.side_effect = redis_error
 
-    status = await check_redis(auth_client, non_auth_client)
+    with caplog.at_level(logging.WARNING, logger="study_backend.utils"):
+        status = await check_redis(auth_client, non_auth_client)
 
     assert status == "auth redis cache server disconnected"
     auth_client.ping.assert_awaited_once()
     non_auth_client.ping.assert_not_awaited()
+    assert any("Auth Redis readiness check failed:" in msg for msg in caplog.messages)
 
 
 async def test_check_redis_returns_non_auth_disconnected_when_non_auth_client_is_none(
@@ -223,23 +236,27 @@ async def test_check_redis_returns_non_auth_disconnected_when_non_auth_client_is
 )
 async def test_check_redis_returns_non_auth_disconnected_on_non_auth_ping_error(
     make_mock_redis_client: Callable[[], MagicMock],
+    caplog: pytest.LogCaptureFixture,
     redis_error: Exception,
 ) -> None:
-    """Verifies handled non-auth Redis ping errors report non-auth disconnection.
+    """Verifies handled non-auth Redis ping errors log a warning and report disconnection.
 
     Args:
         make_mock_redis_client: Factory fixture for creating autospec Redis mocks.
+        caplog: Pytest fixture used to capture emitted log records.
         redis_error: Expected exception raised by ``non_auth_client.ping``.
     """
     auth_client = make_mock_redis_client()
     non_auth_client = make_mock_redis_client()
     non_auth_client.ping.side_effect = redis_error
 
-    status = await check_redis(auth_client, non_auth_client)
+    with caplog.at_level(logging.WARNING, logger="study_backend.utils"):
+        status = await check_redis(auth_client, non_auth_client)
 
     assert status == "non-auth redis cache server disconnected"
     auth_client.ping.assert_awaited_once()
     non_auth_client.ping.assert_awaited_once()
+    assert any("Non-auth Redis readiness check failed:" in msg for msg in caplog.messages)
 
 
 async def test_check_redis_propagates_unexpected_error(

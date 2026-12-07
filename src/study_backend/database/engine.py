@@ -41,7 +41,7 @@ class DbEngine:
             max_overflow=10,  # number of extra connections allowed during spikes
             pool_timeout=30,  # timeout for a connection
             pool_pre_ping=True,  # check if connection is alive
-            echo=True,  # for local dev only
+            echo=settings.db_echo,
         )
         self.async_db_engine = async_db_engine
         logger.info("Async database engine initialized successfully.")

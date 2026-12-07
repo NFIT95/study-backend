@@ -123,7 +123,7 @@ async def test_get_user_by_username_cache_hit_skips_db(
     expected_key = generate_cache_key("username", "alice")
     mock_redis_client.get.return_value = expected_user.model_dump_json().encode("utf-8")
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.auth.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.auth.queries"):
         result = await auth_query_service.get_user_by_username("alice")
 
     assert result == expected_user
@@ -155,7 +155,7 @@ async def test_get_user_by_uuid_cache_hit_skips_db(
     expected_key = generate_cache_key("user_uuid", sample_user_uuid)
     mock_redis_client.get.return_value = expected_user.model_dump_json().encode("utf-8")
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.auth.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.auth.queries"):
         result = await auth_query_service.get_user_by_uuid(sample_user_uuid)
 
     assert result == expected_user
@@ -190,7 +190,7 @@ async def test_get_user_by_username_cache_miss_queries_db_and_populates_cache(
         first_row=_user_to_db_row(expected_user)
     )
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.auth.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.auth.queries"):
         result = await auth_query_service.get_user_by_username("bob")
 
     assert result == expected_user

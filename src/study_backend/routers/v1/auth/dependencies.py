@@ -112,6 +112,7 @@ async def get_current_active_user(
     user_in_db = await auth_service.get_user_by_uuid(user_uuid=token_data.user_uuid)
 
     if not user_in_db:
+        logger.warning("Auth failed: user_uuid %s not found.", token_data.user_uuid)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
@@ -119,6 +120,7 @@ async def get_current_active_user(
         )
 
     if not user_in_db.is_active:
+        logger.warning("Auth failed: user_uuid %s is inactive.", token_data.user_uuid)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
     return UserRecord(

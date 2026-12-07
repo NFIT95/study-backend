@@ -71,6 +71,7 @@ async def login_for_access_token(
         verify_password, form_data.password, hashed_password
     )
     if not user_record or not is_password_valid:
+        logger.warning("Login failed: invalid credentials for username '%s'.", form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -78,6 +79,7 @@ async def login_for_access_token(
         )
 
     if not user_record.is_active:
+        logger.warning("Login failed: inactive user account '%s'.", form_data.username)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
     access_token = create_access_token(

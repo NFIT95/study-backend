@@ -109,13 +109,11 @@ def test_metadata_checker_raises_when_table_missing(
 
 def test_metadata_checker_raises_when_table_and_column_list_lengths_differ(
     oltp_metadata: MetaData,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies mismatched ``table_names`` and ``select_cols`` lengths raise and log an error.
+    """Verifies mismatched ``table_names`` and ``select_cols`` lengths raise an error.
 
     Args:
         oltp_metadata: Isolated ``MetaData`` containing OLTP table schemas.
-        caplog: Pytest fixture used to capture emitted log records.
     """
     checker = QueryMetadataInputsChecker(
         metadata=oltp_metadata,
@@ -123,25 +121,20 @@ def test_metadata_checker_raises_when_table_and_column_list_lengths_differ(
         select_cols=[["id"]],
     )
 
-    with caplog.at_level(logging.ERROR, logger="study_backend.routers.v1.queries"):
-        with pytest.raises(
-            ResourceNotFoundError,
-            match="table_names and select_cols MUST have the same length!",
-        ):
-            checker.check_if_select_cols_are_in_table()
-
-    assert "table_names and select_cols MUST have the same length!" in caplog.messages
+    with pytest.raises(
+        ResourceNotFoundError,
+        match="table_names and select_cols MUST have the same length!",
+    ):
+        checker.check_if_select_cols_are_in_table()
 
 
 def test_metadata_checker_raises_when_columns_not_in_table(
     oltp_metadata: MetaData,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies unknown column names raise ``ResourceNotFoundError`` and log an error.
+    """Verifies unknown column names raise ``ResourceNotFoundError``.
 
     Args:
         oltp_metadata: Isolated ``MetaData`` containing OLTP table schemas.
-        caplog: Pytest fixture used to capture emitted log records.
     """
     checker = QueryMetadataInputsChecker(
         metadata=oltp_metadata,
@@ -149,15 +142,13 @@ def test_metadata_checker_raises_when_columns_not_in_table(
         select_cols=[["id", "nonexistent_col", "another_bad_col"]],
     )
 
-    with caplog.at_level(logging.ERROR, logger="study_backend.routers.v1.queries"):
-        with pytest.raises(ResourceNotFoundError) as exc_info:
-            checker.check_query_metadata_inputs()
+    with pytest.raises(ResourceNotFoundError) as exc_info:
+        checker.check_query_metadata_inputs()
 
     expected = (
         "Invalid columns requested for table 'oltp.products': nonexistent_col, another_bad_col"
     )
     assert str(exc_info.value) == expected
-    assert expected in caplog.messages
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +227,7 @@ async def test_get_all_records_from_one_table_cache_miss_queries_db_and_caches(
     mock_redis_client.get.return_value = None
     mock_async_connection.execute.return_value = make_mock_db_result(all_rows=db_rows)
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.queries"):
         result = await query_service.get_all_records_from_one_table(
             table_name="oltp.trades",
             select_cols=["id", "price"],
@@ -360,7 +351,7 @@ async def test_get_all_records_from_one_table_stream_yields_rows_without_cursor(
     stream_result.mappings.return_value = _async_row_stream(expected_rows)
     mock_async_connection.stream.return_value = stream_result
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.queries"):
         collected = [
             row
             async for row in query_service.get_all_records_from_one_table_stream(
@@ -752,7 +743,7 @@ async def test_insert_records_into_table_commits_and_returns_inserted_rows(
     ]
     mock_async_connection.execute.return_value = make_mock_db_result(all_rows=returned_rows)
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.queries"):
         result = await query_service.insert_records_into_table(
             table_name="oltp.products",
             records=payload,
@@ -870,7 +861,7 @@ async def test_update_record_in_table_sets_updated_at_when_column_exists(
     updated_row = {"id": 42, "direction": "SELL"}
     mock_async_connection.execute.return_value = make_mock_db_result(all_rows=[updated_row])
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.queries"):
         result = await query_service.update_record_in_table(
             table_name="oltp.trades",
             record_id=42,
@@ -1046,7 +1037,7 @@ async def test_delete_record_from_table_commits_and_returns_deleted_row(
     deleted_row = {"id": 15, "name": "Power"}
     mock_async_connection.execute.return_value = make_mock_db_result(all_rows=[deleted_row])
 
-    with caplog.at_level(logging.INFO, logger="study_backend.routers.v1.queries"):
+    with caplog.at_level(logging.DEBUG, logger="study_backend.routers.v1.queries"):
         result = await query_service.delete_record_from_table(
             table_name="oltp.products",
             record_id=15,

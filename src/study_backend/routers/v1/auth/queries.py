@@ -74,9 +74,9 @@ class AuthQueryService:
         try:
             cached_data = await self.redis_client.get(cache_key)
             if cached_data:
-                logger.info("CACHE HIT: retrieved auth user by %s", filter_col)
+                logger.debug("CACHE HIT: retrieved auth user by %s", filter_col)
                 return UserInDB.model_validate_json(cached_data)
-            logger.info("CACHE MISS: no auth user found in cache by %s", filter_col)
+            logger.debug("CACHE MISS: no auth user found in cache by %s", filter_col)
         except (RedisError, ValidationError, ValueError) as e:
             logger.warning("Redis cache read failed, falling back to DB: %s", e)
 
@@ -89,7 +89,7 @@ class AuthQueryService:
         row = result.mappings().first()
         if not row:
             return None
-        logger.info("CACHE MISS: retrieved user auth data from PostgreSQL!")
+        logger.debug("CACHE MISS: retrieved user auth data from PostgreSQL!")
 
         user_record = UserInDB(
             user_uuid=row["users_user_uuid"],

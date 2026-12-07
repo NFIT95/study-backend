@@ -35,6 +35,10 @@ from study_backend.utils import (
     check_redis,
 )
 
+setup_logging()
+
+logger = logging.getLogger(__name__)
+
 app = FastAPI(title="Study Backend API", version="0.1.0", lifespan=lifespan)
 app.include_router(router_generic_v1, prefix="/v1")
 app.include_router(router_trades_1, prefix="/v1")
@@ -90,10 +94,6 @@ app.add_exception_handler(
         log_prefix="Record not found",
     ),
 )
-
-setup_logging()
-
-logger = logging.getLogger(__name__)
 
 
 @app.get("/")

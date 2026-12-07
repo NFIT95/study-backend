@@ -1,14 +1,11 @@
 """Module to store a REST API middleware!"""
 
-import logging
 import uuid
 
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from study_backend.logger import request_id_context
-
-logger = logging.getLogger(__name__)
 
 
 class CorrelationIdMiddleware(BaseHTTPMiddleware):  # pylint: disable=too-few-public-methods

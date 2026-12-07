@@ -89,7 +89,6 @@ class QueryMetadataInputsChecker:
         """
         if len(self.table_names) != len(self.select_cols):
             error_msg: str = "table_names and select_cols MUST have the same length!"
-            logger.error(error_msg)
             raise ResourceNotFoundError(error_msg)
 
         for table_name, select_cols_list in zip(self.table_names, self.select_cols):
@@ -103,7 +102,6 @@ class QueryMetadataInputsChecker:
                 error_msg: str = (
                     f"Invalid columns requested for table '{table_name}': {', '.join(invalid_cols)}"
                 )
-                logger.error(error_msg)
                 raise ResourceNotFoundError(error_msg)
 
     def check_query_metadata_inputs(self) -> None:
@@ -195,7 +193,7 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        logger.info("CACHE MISS: retrieved %s from PostgreSQL", table_name)
+        logger.debug("CACHE MISS: retrieved %s from PostgreSQL", table_name)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
@@ -347,7 +345,7 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
+        logger.debug("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)
@@ -472,7 +470,7 @@ class QueryService:
 
         all_records = await self.connection.execute(query)
         records: list[dict[str, Any]] = get_records_from_result(all_records)
-        logger.info("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
+        logger.debug("CACHE MISS: retrieved %s from PostgreSQL", cache_key)
 
         try:
             serialized_records: bytes = orjson.dumps(records, default=set_orjson_dtype_default)

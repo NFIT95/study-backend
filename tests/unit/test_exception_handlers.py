@@ -185,7 +185,7 @@ async def test_warning_exception_handlers_return_expected_response_and_log(
     assert len(caplog.records) == 1
     record = caplog.records[0]
     assert record.levelno == logging.WARNING
-    assert f"[corr-abc-123] {expected_log_prefix} on POST /v1/trades: {exc}" in record.message
+    assert f"{expected_log_prefix} on POST /v1/trades: {exc}" in record.message
 
 
 async def test_sqlalchemy_error_handler_masks_details_and_logs_traceback(
@@ -230,7 +230,7 @@ async def test_sqlalchemy_error_handler_masks_details_and_logs_traceback(
     assert record.levelno == logging.ERROR
     assert record.exc_info is not None
     assert record.exc_info[1] is db_exc
-    assert "[db-corr-999] Database query failed on GET /v1/deliveries:" in record.message
+    assert "Database query failed on GET /v1/deliveries:" in record.message
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,6 @@
 """Module to store auth focused utils!"""
 
 import hashlib
-import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -10,8 +9,6 @@ import jwt
 
 from study_backend.routers.v1.auth.configs import DUMMY_HASH, password_hash
 from study_backend.settings import auth_settings
-
-logger = logging.getLogger(__name__)
 
 
 def verify_password(plain_password: str, hashed_password: str | None) -> bool:

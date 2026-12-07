@@ -61,6 +61,7 @@ def get_query_cursor_from_header(
     try:
         return datetime.fromisoformat(last_event_id)
     except ValueError as e:
+        logger.warning("Invalid Last-Event-ID header '%s': %s", last_event_id, e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid Last-Event-ID format. Expected ISO 8601 timestamp.",

@@ -34,7 +34,8 @@ async def check_postgres() -> str:
             async with engine.connect() as conn:
                 await conn.execute(text("SELECT 1"))
         return "connected"
-    except (TimeoutError, SQLAlchemyError, OSError, RuntimeError):
+    except (TimeoutError, SQLAlchemyError, OSError, RuntimeError) as e:
+        logger.warning("PostgreSQL readiness check failed: %s", e)
         return "disconnected"
 
 
@@ -69,7 +70,8 @@ async def check_redis(
         async with asyncio.timeout(5):
             await auth_redis_cache_client.ping()
         auth_redis_server_status: str = "connected"
-    except (TimeoutError, RedisError, OSError, RuntimeError):
+    except (TimeoutError, RedisError, OSError, RuntimeError) as e:
+        logger.warning("Auth Redis readiness check failed: %s", e)
         return "auth redis cache server disconnected"
 
     if non_auth_redis_cache_client is None:
@@ -79,7 +81,8 @@ async def check_redis(
         async with asyncio.timeout(5):
             await non_auth_redis_cache_client.ping()
         non_auth_redis_server_status = "connected"
-    except (TimeoutError, RedisError, OSError, RuntimeError):
+    except (TimeoutError, RedisError, OSError, RuntimeError) as e:
+        logger.warning("Non-auth Redis readiness check failed: %s", e)
         return "non-auth redis cache server disconnected"
 
     if auth_redis_server_status != "connected" or non_auth_redis_server_status != "connected":

@@ -1,5 +1,6 @@
 """Module to store unit tests for v1 router FastAPI dependencies."""
 
+import logging
 from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
@@ -101,15 +102,21 @@ def test_get_query_cursor_from_header_parses_valid_iso_timestamps(
     ],
 )
 def test_get_query_cursor_from_header_raises_400_on_invalid_format(
+    caplog: pytest.LogCaptureFixture,
     invalid_header: str,
 ) -> None:
-    """Verifies malformed ``Last-Event-ID`` values raise ``400 Bad Request``.
+    """Verifies malformed ``Last-Event-ID`` values log a warning and raise ``400 Bad Request``.
 
     Args:
+        caplog: Pytest fixture used to capture emitted log records.
         invalid_header: Non-ISO-8601 string passed as ``Last-Event-ID``.
     """
-    with pytest.raises(HTTPException) as exc_info:
-        get_query_cursor_from_header(last_event_id=invalid_header)
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.dependencies"):
+        with pytest.raises(HTTPException) as exc_info:
+            get_query_cursor_from_header(last_event_id=invalid_header)
 
     assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
     assert exc_info.value.detail == "Invalid Last-Event-ID format. Expected ISO 8601 timestamp."
+    assert any(
+        f"Invalid Last-Event-ID header '{invalid_header}':" in msg for msg in caplog.messages
+    )

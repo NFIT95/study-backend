@@ -1,6 +1,5 @@
 """Module for trades database record API routes!"""
 
-import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -17,8 +16,6 @@ from study_backend.routers.v1.schemas import (
     InputTradeEnriched,
 )
 from study_backend.routers.v1.utils import ensure_created_at_in_select_cols
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Trades Records v1"])
 

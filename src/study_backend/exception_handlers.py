@@ -50,10 +50,9 @@ def make_exception_handler(
 
     async def _handler(request: Request, exc: Exception) -> JSONResponse:
         correlation_id = _get_correlation_id(request)
-        log_fn = logger.exception if log_traceback else logger.warning
-        log_fn(
-            "[%s] %s on %s %s: %s",
-            correlation_id,
+        log_function: Callable[..., None] = logger.exception if log_traceback else logger.warning
+        log_function(
+            "%s on %s %s: %s",
             log_prefix,
             request.method,
             request.url.path,

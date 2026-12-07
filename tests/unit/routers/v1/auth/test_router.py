@@ -1,5 +1,6 @@
 """Unit tests for v1 authentication router endpoints."""
 
+import logging
 from collections.abc import Callable
 from datetime import timedelta
 from unittest.mock import MagicMock
@@ -73,13 +74,15 @@ async def test_login_for_access_token_unknown_user_verifies_dummy_hash_and_raise
     make_request: Callable[..., Request],
     mock_auth_service: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies unknown usernames still run ``DUMMY_HASH`` verification and raise 401.
+    """Verifies unknown usernames run ``DUMMY_HASH`` verification, log a warning, and raise 401.
 
     Args:
         make_request: Factory fixture for building ASGI ``Request`` instances.
         mock_auth_service: Autospec ``AuthQueryService`` mock returning ``None``.
         monkeypatch: Pytest fixture used to spy on password verification and JWT creation.
+        caplog: Pytest fixture used to capture emitted log records.
     """
     mock_auth_service.get_user_by_username.return_value = None
     mock_verify = MagicMock(return_value=False)
@@ -91,13 +94,14 @@ async def test_login_for_access_token_unknown_user_verifies_dummy_hash_and_raise
     response = Response()
     form_data = OAuth2PasswordRequestForm(username="ghost", password="some-password")
 
-    with pytest.raises(HTTPException) as exc_info:
-        await login_for_access_token(
-            request=request,
-            response=response,
-            form_data=form_data,
-            auth_service=mock_auth_service,
-        )
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.auth.router"):
+        with pytest.raises(HTTPException) as exc_info:
+            await login_for_access_token(
+                request=request,
+                response=response,
+                form_data=form_data,
+                auth_service=mock_auth_service,
+            )
 
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert exc_info.value.detail == "Incorrect username or password"
@@ -106,6 +110,7 @@ async def test_login_for_access_token_unknown_user_verifies_dummy_hash_and_raise
     mock_create_token.assert_not_called()
     assert "Cache-Control" not in response.headers
     assert "Pragma" not in response.headers
+    assert "Login failed: invalid credentials for username 'ghost'." in caplog.messages
 
 
 async def test_login_for_access_token_wrong_password_raises_401(
@@ -113,14 +118,16 @@ async def test_login_for_access_token_wrong_password_raises_401(
     make_user_in_db: Callable[..., UserInDB],
     mock_auth_service: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies an invalid password raises ``401 Unauthorized`` without issuing a token.
+    """Verifies an invalid password logs a warning and raises ``401 Unauthorized``.
 
     Args:
         make_request: Factory fixture for building ASGI ``Request`` instances.
         make_user_in_db: Factory fixture for building ``UserInDB`` instances.
         mock_auth_service: Autospec ``AuthQueryService`` mock.
         monkeypatch: Pytest fixture used to stub password verification and JWT creation.
+        caplog: Pytest fixture used to capture emitted log records.
     """
     user = make_user_in_db(username="alice", hashed_password="$argon2id$stored-hash")
     mock_auth_service.get_user_by_username.return_value = user
@@ -133,19 +140,21 @@ async def test_login_for_access_token_wrong_password_raises_401(
     response = Response()
     form_data = OAuth2PasswordRequestForm(username="alice", password="wrong-password")
 
-    with pytest.raises(HTTPException) as exc_info:
-        await login_for_access_token(
-            request=request,
-            response=response,
-            form_data=form_data,
-            auth_service=mock_auth_service,
-        )
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.auth.router"):
+        with pytest.raises(HTTPException) as exc_info:
+            await login_for_access_token(
+                request=request,
+                response=response,
+                form_data=form_data,
+                auth_service=mock_auth_service,
+            )
 
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert exc_info.value.detail == "Incorrect username or password"
     assert exc_info.value.headers == {"WWW-Authenticate": "Bearer"}
     mock_verify.assert_called_once_with("wrong-password", "$argon2id$stored-hash")
     mock_create_token.assert_not_called()
+    assert "Login failed: invalid credentials for username 'alice'." in caplog.messages
 
 
 async def test_login_for_access_token_inactive_user_raises_403(
@@ -153,14 +162,16 @@ async def test_login_for_access_token_inactive_user_raises_403(
     make_user_in_db: Callable[..., UserInDB],
     mock_auth_service: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies a disabled account raises ``403 Forbidden`` even with valid credentials.
+    """Verifies a disabled account logs a warning and raises ``403 Forbidden``.
 
     Args:
         make_request: Factory fixture for building ASGI ``Request`` instances.
         make_user_in_db: Factory fixture for building an inactive ``UserInDB``.
         mock_auth_service: Autospec ``AuthQueryService`` mock.
         monkeypatch: Pytest fixture used to stub password verification and JWT creation.
+        caplog: Pytest fixture used to capture emitted log records.
     """
     inactive_user = make_user_in_db(username="disabled_user", is_active=False)
     mock_auth_service.get_user_by_username.return_value = inactive_user
@@ -173,19 +184,21 @@ async def test_login_for_access_token_inactive_user_raises_403(
     response = Response()
     form_data = OAuth2PasswordRequestForm(username="disabled_user", password="correct-password")
 
-    with pytest.raises(HTTPException) as exc_info:
-        await login_for_access_token(
-            request=request,
-            response=response,
-            form_data=form_data,
-            auth_service=mock_auth_service,
-        )
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.auth.router"):
+        with pytest.raises(HTTPException) as exc_info:
+            await login_for_access_token(
+                request=request,
+                response=response,
+                form_data=form_data,
+                auth_service=mock_auth_service,
+            )
 
     assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
     assert exc_info.value.detail == "Inactive user"
     mock_create_token.assert_not_called()
     assert "Cache-Control" not in response.headers
     assert "Pragma" not in response.headers
+    assert "Login failed: inactive user account 'disabled_user'." in caplog.messages
 
 
 async def test_read_current_user_returns_user_and_sets_private_no_store_header(

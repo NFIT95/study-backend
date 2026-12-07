@@ -248,50 +248,58 @@ async def test_get_current_active_user_returns_user_record(
 async def test_get_current_active_user_raises_401_when_user_not_found(
     sample_user_uuid: UUID,
     mock_auth_service: MagicMock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies a missing user in the database raises ``401 Unauthorized``.
+    """Verifies a missing user in the database logs a warning and raises ``401 Unauthorized``.
 
     Args:
         sample_user_uuid: Deterministic UUID passed via ``TokenData``.
         mock_auth_service: Autospec ``AuthQueryService`` mock returning ``None``.
+        caplog: Pytest fixture used to capture emitted log records.
     """
     mock_auth_service.get_user_by_uuid.return_value = None
     token_data = TokenData(user_uuid=sample_user_uuid)
 
-    with pytest.raises(HTTPException) as exc_info:
-        await get_current_active_user(
-            token_data=token_data,
-            auth_service=mock_auth_service,
-        )
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.auth.dependencies"):
+        with pytest.raises(HTTPException) as exc_info:
+            await get_current_active_user(
+                token_data=token_data,
+                auth_service=mock_auth_service,
+            )
 
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert exc_info.value.detail == "Could not validate credentials"
     assert exc_info.value.headers == {"WWW-Authenticate": "Bearer"}
     mock_auth_service.get_user_by_uuid.assert_awaited_once_with(user_uuid=sample_user_uuid)
+    assert f"Auth failed: user_uuid {sample_user_uuid} not found." in caplog.messages
 
 
 async def test_get_current_active_user_raises_403_when_user_inactive(
     sample_user_uuid: UUID,
     make_user_record: Callable[..., UserRecord],
     mock_auth_service: MagicMock,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies a disabled user account raises ``403 Forbidden``.
+    """Verifies a disabled user account logs a warning and raises ``403 Forbidden``.
 
     Args:
         sample_user_uuid: Deterministic UUID passed via ``TokenData``.
         make_user_record: Factory fixture for building an inactive ``UserRecord``.
         mock_auth_service: Autospec ``AuthQueryService`` mock.
+        caplog: Pytest fixture used to capture emitted log records.
     """
     inactive_user = make_user_record(user_uuid=sample_user_uuid, is_active=False)
     mock_auth_service.get_user_by_uuid.return_value = inactive_user
     token_data = TokenData(user_uuid=sample_user_uuid)
 
-    with pytest.raises(HTTPException) as exc_info:
-        await get_current_active_user(
-            token_data=token_data,
-            auth_service=mock_auth_service,
-        )
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.auth.dependencies"):
+        with pytest.raises(HTTPException) as exc_info:
+            await get_current_active_user(
+                token_data=token_data,
+                auth_service=mock_auth_service,
+            )
 
     assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
     assert exc_info.value.detail == "Inactive user"
     mock_auth_service.get_user_by_uuid.assert_awaited_once_with(user_uuid=sample_user_uuid)
+    assert f"Auth failed: user_uuid {sample_user_uuid} is inactive." in caplog.messages
