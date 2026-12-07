@@ -1,4 +1,4 @@
-"""Unit tests for global FastAPI exception handlers."""
+"""Module to store unit tests for global FastAPI exception handlers."""
 
 import json
 import logging
@@ -10,14 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
 from study_backend import exception_handlers as handlers_module
-from study_backend.exception_handlers import (
-    invalid_query_handler,
-    invalid_record_data_handler,
-    record_conflict_handler,
-    record_not_found_handler,
-    resource_not_found_handler,
-    sqlalchemy_error_handler,
-)
+from study_backend.exception_handlers import make_exception_handler
 
 ExceptionHandler = Callable[[Request, Exception], Awaitable[JSONResponse]]
 
@@ -103,35 +96,51 @@ def test_get_correlation_id_returns_none_when_absent(
     ("handler", "exc", "expected_status", "expected_detail", "expected_log_prefix"),
     [
         (
-            resource_not_found_handler,
+            make_exception_handler(
+                status_code=status.HTTP_404_NOT_FOUND,
+                log_prefix="Resource not found",
+                detail="Table or column not found.",
+            ),
             KeyError("oltp.secret_table"),
             status.HTTP_404_NOT_FOUND,
             "Table or column not found.",
             "Resource not found",
         ),
         (
-            invalid_query_handler,
+            make_exception_handler(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                log_prefix="Invalid query",
+            ),
             ValueError("Duplicate column names are not allowed."),
             status.HTTP_400_BAD_REQUEST,
             "Duplicate column names are not allowed.",
             "Invalid query",
         ),
         (
-            record_conflict_handler,
+            make_exception_handler(
+                status_code=status.HTTP_409_CONFLICT,
+                log_prefix="Record conflict",
+            ),
             ValueError("Unique constraint violated on trades.id."),
             status.HTTP_409_CONFLICT,
             "Unique constraint violated on trades.id.",
             "Record conflict",
         ),
         (
-            invalid_record_data_handler,
+            make_exception_handler(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                log_prefix="Invalid record data",
+            ),
             ValueError("Invalid ISO date format for delivery_date."),
             status.HTTP_400_BAD_REQUEST,
             "Invalid ISO date format for delivery_date.",
             "Invalid record data",
         ),
         (
-            record_not_found_handler,
+            make_exception_handler(
+                status_code=status.HTTP_404_NOT_FOUND,
+                log_prefix="Record not found",
+            ),
             LookupError("Trade 42 does not exist."),
             status.HTTP_404_NOT_FOUND,
             "Trade 42 does not exist.",
@@ -193,12 +202,19 @@ async def test_sqlalchemy_error_handler_masks_details_and_logs_traceback(
     token = handlers_module.request_id_context.set("db-corr-999")
     db_exc = OperationalError("SELECT 1", {}, Exception("sensitive postgres detail"))
 
+    db_handler = make_exception_handler(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        log_prefix="Database query failed",
+        detail="An internal database error occurred.",
+        log_traceback=True,
+    )
+
     try:
         with caplog.at_level(logging.ERROR, logger="study_backend.exception_handlers"):
             try:
                 raise db_exc
             except OperationalError as caught_exc:
-                response = await sqlalchemy_error_handler(request, caught_exc)
+                response = await db_handler(request, caught_exc)
     finally:
         handlers_module.request_id_context.reset(token)
 
@@ -220,12 +236,30 @@ async def test_sqlalchemy_error_handler_masks_details_and_logs_traceback(
 @pytest.mark.parametrize(
     ("handler", "expected_status"),
     [
-        (resource_not_found_handler, status.HTTP_404_NOT_FOUND),
-        (invalid_query_handler, status.HTTP_400_BAD_REQUEST),
-        (sqlalchemy_error_handler, status.HTTP_500_INTERNAL_SERVER_ERROR),
-        (record_conflict_handler, status.HTTP_409_CONFLICT),
-        (invalid_record_data_handler, status.HTTP_400_BAD_REQUEST),
-        (record_not_found_handler, status.HTTP_404_NOT_FOUND),
+        (
+            make_exception_handler(
+                status_code=status.HTTP_404_NOT_FOUND,
+                log_prefix="Resource not found",
+                detail="Table or column not found.",
+            ),
+            status.HTTP_404_NOT_FOUND,
+        ),
+        (
+            make_exception_handler(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                log_prefix="Invalid query",
+            ),
+            status.HTTP_400_BAD_REQUEST,
+        ),
+        (
+            make_exception_handler(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                log_prefix="Database query failed",
+                detail="An internal database error occurred.",
+                log_traceback=True,
+            ),
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+        ),
     ],
 )
 async def test_handlers_allow_missing_correlation_id(

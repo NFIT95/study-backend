@@ -17,14 +17,7 @@ from study_backend.dependencies import (
     lifespan,
     limiter,
 )
-from study_backend.exception_handlers import (
-    invalid_query_handler,
-    invalid_record_data_handler,
-    record_conflict_handler,
-    record_not_found_handler,
-    resource_not_found_handler,
-    sqlalchemy_error_handler,
-)
+from study_backend.exception_handlers import make_exception_handler
 from study_backend.exceptions import (
     InvalidQueryError,
     InvalidRecordDataError,
@@ -52,12 +45,51 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # py
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(CorrelationIdMiddleware)
 # register global HTTP error handling
-app.add_exception_handler(ResourceNotFoundError, resource_not_found_handler)
-app.add_exception_handler(InvalidQueryError, invalid_query_handler)
-app.add_exception_handler(SQLAlchemyError, sqlalchemy_error_handler)
-app.add_exception_handler(RecordConflictError, record_conflict_handler)
-app.add_exception_handler(InvalidRecordDataError, invalid_record_data_handler)
-app.add_exception_handler(RecordNotFoundError, record_not_found_handler)
+app.add_exception_handler(
+    ResourceNotFoundError,
+    make_exception_handler(
+        status_code=status.HTTP_404_NOT_FOUND,
+        log_prefix="Resource not found",
+        detail="Table or column not found.",
+    ),
+)
+app.add_exception_handler(
+    InvalidQueryError,
+    make_exception_handler(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        log_prefix="Invalid query",
+    ),
+)
+app.add_exception_handler(
+    SQLAlchemyError,
+    make_exception_handler(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        log_prefix="Database query failed",
+        detail="An internal database error occurred.",
+        log_traceback=True,
+    ),
+)
+app.add_exception_handler(
+    RecordConflictError,
+    make_exception_handler(
+        status_code=status.HTTP_409_CONFLICT,
+        log_prefix="Record conflict",
+    ),
+)
+app.add_exception_handler(
+    InvalidRecordDataError,
+    make_exception_handler(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        log_prefix="Invalid record data",
+    ),
+)
+app.add_exception_handler(
+    RecordNotFoundError,
+    make_exception_handler(
+        status_code=status.HTTP_404_NOT_FOUND,
+        log_prefix="Record not found",
+    ),
+)
 
 setup_logging()
 

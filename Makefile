@@ -11,6 +11,8 @@ setup-git:
 		exit 1; \
 	fi; \
 	git config --global credential.helper store; \
+	git config --global user.email "nicola.filosi@hotmail.it"; \
+	git config --global user.name "NFIT95"; \
 	printf "protocol=https\nhost=github.com\nusername=%s\npassword=%s\n" "$$GITHUB_USER" "$$GITHUB_TOKEN" | git credential approve; \
 	chmod 600 ~/.git-credentials; \
 	echo "Git credentials saved."
