@@ -21,7 +21,7 @@ def test_alembic_version_is_at_head(sync_db_engine: sa.Engine) -> None:
     Args:
         sync_db_engine: Synchronous SQLAlchemy engine bound to the test database.
     """
-    alembic_cfg = Config(str(REPO_ROOT / "pyproject.toml"))
+    alembic_cfg = Config(toml_file=str(REPO_ROOT / "pyproject.toml"))
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "alembic"))
     expected_head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
 

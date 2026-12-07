@@ -229,9 +229,12 @@ def _rebind_rate_limiter(rate_limit_redis_url: str, tls_kwargs: dict[str, str]) 
     limiter._storage_uri = rate_limit_redis_url
     limiter._storage_options = storage_options
     limiter._storage = storage_from_string(rate_limit_redis_url, **storage_options)
-    limiter._limiter = STRATEGIES[limiter._strategy](limiter._storage)
-    if getattr(limiter, "_in_memory_fallback", None) is not None:
-        limiter._in_memory_fallback.reset()
+    strategy = limiter._strategy or limiter.get_app_config("RATELIMIT_STRATEGY", "fixed-window")
+    limiter._limiter = STRATEGIES[strategy](limiter._storage)
+    limiter._storage_dead = False
+    fallback_storage = getattr(limiter, "_fallback_storage", None)
+    if fallback_storage is not None:
+        fallback_storage.reset()
 
 
 @pytest.fixture(scope="session")
@@ -368,6 +371,7 @@ def integration_config(docker_ip: str, docker_services: Any) -> Iterator[Integra
         limiter._storage_options,
         limiter._storage,
         limiter._limiter,
+        limiter._storage_dead,
     )
 
     settings.database_url = config.app_db_url
@@ -389,6 +393,7 @@ def integration_config(docker_ip: str, docker_services: Any) -> Iterator[Integra
             limiter._storage_options,
             limiter._storage,
             limiter._limiter,
+            limiter._storage_dead,
         ) = original_limiter
 
 
