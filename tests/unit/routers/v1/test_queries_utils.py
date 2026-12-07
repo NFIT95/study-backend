@@ -11,7 +11,7 @@ import orjson
 import pytest
 from redis.exceptions import RedisError
 
-from study_backend.routers.v1.queries_utils import (
+from study_backend.routers.v1.configs import (
     ENRICHED_DELIVERIES_CACHE_TABLE,
     ENRICHED_TRADES_CACHE_TABLE,
     check_for_redis_cache_hit,
