@@ -18,15 +18,15 @@ runs:
         retention-days: 5
 
     - name: Run Ruff to FORMAT code
-      run: poetry run ruff format --check .
+      run: poetry run ruff format --check ./src
       shell: bash
 
     - name: Run Ruff to LINT code
-      run: poetry run ruff check .
+      run: poetry run ruff check ./src
       shell: bash
 
     - name: Run Pyright to type check code
-      run: poetry run pyright .
+      run: poetry run pyright ./src
       shell: bash
 
     - name: Run Pylint to DEEP LINT code
