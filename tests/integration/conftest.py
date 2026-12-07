@@ -287,9 +287,12 @@ def apply_migrations(postgres_urls: PostgresUrls) -> None:
     previous_url = os.environ.get("MIGRATION_DATABASE_URL")
     os.environ["MIGRATION_DATABASE_URL"] = postgres_urls.migration_url
     try:
-        alembic_cfg = AlembicConfig(str(PROJECT_ROOT / "alembic.ini"))
+        alembic_cfg = AlembicConfig(toml_file=PROJECT_ROOT / "pyproject.toml")
         alembic_cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
-        alembic_cfg.set_main_option("sqlalchemy.url", postgres_urls.migration_url)
+        alembic_cfg.set_main_option(
+            "sqlalchemy.url",
+            postgres_urls.migration_url.replace("%", "%%"),
+        )
         alembic_command.upgrade(alembic_cfg, "head")
     finally:
         if previous_url is None:
