@@ -138,14 +138,14 @@ async def test_login_rejects_inactive_user_with_403(
 async def test_me_serves_cached_user_from_auth_redis_and_rejects_after_eviction(
     async_client: httpx.AsyncClient,
     db_connection: AsyncConnection,
-    auth_redis_client: aioredis.Redis,
+    admin_redis_client: aioredis.Redis,
 ) -> None:
     """Verifies ``/me`` serves from auth Redis (DB 0) and falls back to PostgreSQL after flush.
 
     Args:
         async_client: Live ASGI HTTP client.
         db_connection: Active connection to the test PostgreSQL database.
-        auth_redis_client: Redis client bound to DB 0 (auth cache).
+        admin_redis_client: Admin Redis client bound to DB 0 for cache eviction.
     """
     seeded = await seed_user(
         db_connection,
@@ -177,7 +177,7 @@ async def test_me_serves_cached_user_from_auth_redis_and_rejects_after_eviction(
     assert cached_me.json()["username"] == "cached_carol"
 
     # Evict auth Redis; next /me call hits PostgreSQL and returns 401.
-    await auth_redis_client.flushdb()
+    await admin_redis_client.flushdb()
 
     evicted_me = await async_client.get("/v1/auth/me", headers=headers)
     assert evicted_me.status_code == 401

@@ -55,8 +55,10 @@ async def test_single_table_read_through_populates_redis_and_serves_warm_hit(
     """
     t1 = datetime(2026, 3, 1, 10, 0, 0, tzinfo=UTC)
     t2 = datetime(2026, 3, 1, 10, 5, 0, tzinfo=UTC)
-    p1 = await seed_product(db_connection, name="Power", category="Energy", created_at=t1)
-    await seed_product(db_connection, name="Gas", category="Energy", created_at=t2)
+    p1 = await seed_product(
+        db_connection, commodity_id=1, default_unit_id=1, name="Power", created_at=t1
+    )
+    await seed_product(db_connection, commodity_id=2, default_unit_id=2, name="Gas", created_at=t2)
 
     select_cols = ["id", "name", "created_at"]
     # Router queries limit + 1 to detect whether a next page exists.
@@ -122,9 +124,23 @@ async def test_single_table_cursor_pagination_walks_all_pages_in_order(
         auth_headers: Authenticated Bearer token headers.
     """
     base_ts = datetime(2026, 3, 1, 12, 0, 0, tzinfo=UTC)
-    await seed_product(db_connection, name="P1", created_at=base_ts)
-    await seed_product(db_connection, name="P2", created_at=base_ts + timedelta(minutes=1))
-    await seed_product(db_connection, name="P3", created_at=base_ts + timedelta(minutes=2))
+    await seed_product(
+        db_connection, commodity_id=1, default_unit_id=1, name="P1", created_at=base_ts
+    )
+    await seed_product(
+        db_connection,
+        commodity_id=2,
+        default_unit_id=2,
+        name="P2",
+        created_at=base_ts + timedelta(minutes=1),
+    )
+    await seed_product(
+        db_connection,
+        commodity_id=3,
+        default_unit_id=3,
+        name="P3",
+        created_at=base_ts + timedelta(minutes=2),
+    )
 
     select_cols = ["id", "name", "created_at"]
 
@@ -169,11 +185,11 @@ async def test_decimal_and_datetime_round_trip_through_redis_cache(
     seeded = await seed_trade_graph(
         db_connection,
         direction="BUY",
-        price=Decimal("123.45"),
+        price_per_unit=Decimal("123.45"),
         created_at=trade_ts,
     )
 
-    params = {"select_cols": ["id", "price", "created_at"], "limit": 5}
+    params = {"select_cols": ["id", "price_per_unit", "created_at"], "limit": 5}
     cold_resp = await async_client.get(
         "/v1/get_records/oltp.trades",
         params=params,
@@ -191,8 +207,8 @@ async def test_decimal_and_datetime_round_trip_through_redis_cache(
     cold_row = cold_resp.json()["data"][0]
     warm_row = warm_resp.json()["data"][0]
     assert cold_row["id"] == seeded["trade"]["id"] == warm_row["id"]
-    assert Decimal(str(cold_row["price"])) == Decimal("123.45")
-    assert Decimal(str(warm_row["price"])) == Decimal("123.45")
+    assert Decimal(str(cold_row["price_per_unit"])) == Decimal("123.45")
+    assert Decimal(str(warm_row["price_per_unit"])) == Decimal("123.45")
     assert datetime.fromisoformat(cold_row["created_at"]) == trade_ts
     assert datetime.fromisoformat(warm_row["created_at"]) == trade_ts
 
@@ -214,8 +230,10 @@ async def test_get_trades_enriched_joins_filters_and_caches_in_redis(
         reflected_oltp_metadata: Live reflected ``oltp`` schema metadata.
         non_auth_redis_client: Redis client bound to DB 1 (non-auth cache).
     """
-    buy_graph = await seed_trade_graph(db_connection, direction="BUY", price=Decimal("50.00"))
-    await seed_trade_graph(db_connection, direction="SELL", price=Decimal("60.00"))
+    buy_graph = await seed_trade_graph(
+        db_connection, direction="BUY", price_per_unit=Decimal("50.00")
+    )
+    await seed_trade_graph(db_connection, direction="SELL", price_per_unit=Decimal("60.00"))
 
     service = QueryService(
         connection=db_connection,
@@ -266,13 +284,9 @@ async def test_get_deliveries_enriched_joins_four_tables_and_caches_in_redis(
     """
     delivered = await seed_delivery_graph(
         db_connection,
-        status="DELIVERED",
-        delivery_date="2026-03-10",
     )
     await seed_delivery_graph(
         db_connection,
-        status="IN_TRANSIT",
-        delivery_date="2026-03-11",
     )
 
     service = QueryService(
