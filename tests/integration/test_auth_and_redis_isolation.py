@@ -226,7 +226,9 @@ async def test_auth_and_non_auth_redis_dbs_remain_strictly_isolated(
         password="ValidPassword123!",
         is_active=True,
     )
-    await seed_product(db_connection, name="Power", category="Energy")
+    await seed_product(
+        db_connection, commodity_id=1, default_unit_id=1, name="Carbon", category="Emissions"
+    )
 
     login_resp = await async_client.post(
         "/v1/auth/login",

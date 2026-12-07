@@ -90,7 +90,9 @@ async def test_query_service_falls_back_to_postgres_when_redis_is_unreachable(
         caplog: Pytest fixture used to capture warning logs.
     """
     t1 = datetime(2026, 3, 1, 10, 0, 0, tzinfo=UTC)
-    seeded = await seed_product(db_connection, name="LNG", category="Energy", created_at=t1)
+    seeded = await seed_product(
+        db_connection, commodity_id=1, default_unit_id=1, name="LNG", created_at=t1
+    )
     service = QueryService(
         connection=db_connection,
         metadata=reflected_oltp_metadata,
@@ -156,7 +158,9 @@ async def test_http_read_endpoint_serves_from_postgres_when_non_auth_redis_fails
         auth_headers: Authenticated Bearer token headers.
         unreachable_redis_client: Redis client pointed at an unreachable port.
     """
-    seeded_product = await seed_product(db_connection, name="Carbon", category="Emissions")
+    seeded_product = await seed_product(
+        db_connection, commodity_id=1, default_unit_id=1, name="Carbon", category="Emissions"
+    )
 
     async def _broken_non_auth_redis() -> aioredis.Redis:
         return unreachable_redis_client
