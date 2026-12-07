@@ -1,0 +1,27 @@
+services:
+  backend:
+    container_name: !reset null
+    profiles: ["app"]
+
+  migrate:
+    container_name: !reset null
+    profiles: ["app"]
+
+  db:
+    container_name: !reset null
+    restart: "no"
+    ports: !reset
+      - "5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes: !reset
+      - ./certs/postgres.crt:/tmp/certs/postgres.crt:ro
+      - ./certs/postgres.key:/tmp/certs/postgres.key:ro
+      - ./certs/ca.crt:/tmp/certs/ca.crt:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+
+  redis:
+    container_name: !reset null
+    restart: "no"
+    ports:
+      - "6379"

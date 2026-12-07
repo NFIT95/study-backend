@@ -27,7 +27,9 @@ dependencies = [
     "python-json-logger==4.2.0",
     "python-multipart==0.0.33",
     "pytest-asyncio==1.5.0",
-    "pytest-xdist==3.8.0"
+    "pytest-xdist==3.8.0",
+    "pytest-docker==3.2.6",
+    "httpx==0.29.0"
 ]
 
 [tool.poetry.group.dev.dependencies]
