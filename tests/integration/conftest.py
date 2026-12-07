@@ -200,7 +200,7 @@ def postgres_urls(docker_ip: str, docker_services: Any) -> PostgresUrls:
         except psycopg.Error:
             return False
 
-    docker_services.wait_until_responsive(timeout=45.0, pause=0.5, check=_is_ready)
+    docker_services.wait_until_responsive(timeout=120.0, pause=0.5, check=_is_ready)
 
     return PostgresUrls(
         host=docker_ip,
@@ -262,7 +262,7 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
         finally:
             client.close()
 
-    docker_services.wait_until_responsive(timeout=30.0, pause=0.5, check=_is_ready)
+    docker_services.wait_until_responsive(timeout=120.0, pause=0.5, check=_is_ready)
 
     enc_cache_pw = quote_plus(cache_pw)
     enc_rl_pw = quote_plus(rate_limit_pw)
