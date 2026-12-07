@@ -58,7 +58,7 @@ class AuthQueryService:
         """Fetches a user record using a read-through Redis cache over PostgreSQL.
 
         Checks Redis first; on a cache miss or read failure, queries
-        ``oltp.users`` and populates the cache with a 300-second TTL.
+        ``oltp.users`` and populates the cache with a 180-second TTL.
 
         Args:
             filter_col: The column in ``oltp.users`` to filter by (``"username"``
@@ -101,7 +101,7 @@ class AuthQueryService:
 
         try:
             await self.redis_client.setex(
-                name=cache_key, time=300, value=user_record.model_dump_json()
+                name=cache_key, time=180, value=user_record.model_dump_json()
             )
         except RedisError as e:
             logger.warning("Redis cache write failed, ignoring: %s", e)

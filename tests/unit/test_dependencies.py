@@ -117,15 +117,15 @@ async def test_lifespan_startup_and_graceful_shutdown(
         call(
             "rediss://auth-host:6379/0",
             decode_responses=False,
-            socket_connect_timeout=5,
-            socket_timeout=5,
+            socket_connect_timeout=2,
+            socket_timeout=2,
             ssl_cert_reqs="required",
         ),
         call(
             "rediss://cache-host:6379/1",
             decode_responses=False,
-            socket_connect_timeout=5,
-            socket_timeout=5,
+            socket_connect_timeout=2,
+            socket_timeout=2,
             ssl_cert_reqs="required",
         ),
     ]

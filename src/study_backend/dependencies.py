@@ -59,15 +59,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.auth_redis_cache_client = Redis.from_url(
         settings.auth_redis_cache_url,
         decode_responses=False,
-        socket_connect_timeout=5,
-        socket_timeout=5,
+        socket_connect_timeout=2,
+        socket_timeout=2,
         **settings.redis_tls_kwargs(settings.auth_redis_cache_url),
     )
     app.state.non_auth_redis_cache_client = Redis.from_url(
         settings.non_auth_redis_cache_url,
         decode_responses=False,
-        socket_connect_timeout=5,
-        socket_timeout=5,
+        socket_connect_timeout=2,
+        socket_timeout=2,
         **settings.redis_tls_kwargs(settings.non_auth_redis_cache_url),
     )
     app.state.is_started = True

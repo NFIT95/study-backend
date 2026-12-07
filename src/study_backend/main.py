@@ -127,7 +127,7 @@ async def liveness_check() -> dict[str, str]:
     operation_id="get_postgresql_database_and_redis_cache_servers_health",
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "description": "Service not ready: PostgreSQL database and/or Redis server is unreachable!"
+            "description": "Service not ready: PostgreSQL database server is unreachable!"
         },
     },
     tags=["Health"],
@@ -138,21 +138,34 @@ async def readiness_check(
     auth_redis_cache_client: Annotated[Redis | None, Depends(get_auth_redis_cache_client)],
     non_auth_redis_cache_client: Annotated[Redis | None, Depends(get_non_auth_redis_cache_client)],
 ) -> dict[str, str]:
-    """Checks if the API can serve traffic. Fails if either the Postgresql database server or the Redis cache server is unreachable.
+    """Checks if the API can serve traffic.
+
+    Returns ``503 Service Unavailable`` if PostgreSQL is unreachable. Because
+    Redis is treated as a soft dependency, returns ``200 OK`` with
+    ``status="degraded"`` when PostgreSQL is reachable but Redis is not.
 
     Args:
         response: The FastAPI Response object to set the status code.
+        auth_redis_cache_client: Active Redis client for auth caching, or
+            ``None`` if unavailable.
+        non_auth_redis_cache_client: Active Redis client for query caching, or
+            ``None`` if unavailable.
 
     Returns:
-        dict[str, str]: A JSON object indicating the health status of the Postgresql database and of the Redis cache server connectivity.
+        A dictionary containing the overall readiness status (``"ready"``,
+        ``"degraded"``, or ``"not_ready"``) along with PostgreSQL and Redis
+        connectivity states.
     """
     pg_status, redis_status = await asyncio.gather(
         check_postgres(),
         check_redis(auth_redis_cache_client, non_auth_redis_cache_client),
     )
 
-    if pg_status != "connected" or redis_status != "connected":
+    if pg_status != "connected":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "not_ready", "database": pg_status, "redis": redis_status}
+
+    if redis_status != "connected":
+        return {"status": "degraded", "database": pg_status, "redis": redis_status}
 
     return {"status": "ready", "database": "connected", "redis": "connected"}

@@ -241,7 +241,7 @@ async def test_get_all_records_from_one_table_cache_miss_queries_db_and_caches(
     assert "WHERE" not in compiled_sql
     mock_redis_client.setex.assert_awaited_once_with(
         name=expected_key,
-        time=300,
+        time=180,
         value=orjson.dumps(db_rows, default=set_orjson_dtype_default),
     )
     assert "CACHE MISS: retrieved oltp.trades from PostgreSQL" in caplog.messages

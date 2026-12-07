@@ -173,7 +173,7 @@ async def test_get_user_by_username_cache_miss_queries_db_and_populates_cache(
     make_user_in_db: Callable[..., UserInDB],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Verifies a cache miss fetches from PostgreSQL and writes back with a 300s TTL.
+    """Verifies a cache miss fetches from PostgreSQL and writes back with a 180s TTL.
 
     Args:
         auth_query_service: Service instance under test.
@@ -200,7 +200,7 @@ async def test_get_user_by_username_cache_miss_queries_db_and_populates_cache(
     assert "oltp.users.username = :username_1" in executed_query
     mock_redis_client.setex.assert_awaited_once_with(
         name=expected_key,
-        time=300,
+        time=180,
         value=expected_user.model_dump_json(),
     )
     assert "CACHE MISS: no auth user found in cache by username" in caplog.messages
@@ -239,7 +239,7 @@ async def test_get_user_by_uuid_cache_miss_queries_db_and_populates_cache(
     assert "oltp.users.user_uuid = :user_uuid_1" in executed_query
     mock_redis_client.setex.assert_awaited_once_with(
         name=expected_key,
-        time=300,
+        time=180,
         value=expected_user.model_dump_json(),
     )
 

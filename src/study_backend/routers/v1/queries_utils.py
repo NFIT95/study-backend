@@ -182,7 +182,7 @@ async def write_to_redis_cache(
     cache_key: str,
     redis_client: Redis,
     max_size_bytes: int = 1024 * 1024,
-    ttl: int = 300,
+    ttl: int = 180,
 ) -> None:
     """Cap the size of the payload to be cached in Redis.
 
@@ -191,7 +191,7 @@ async def write_to_redis_cache(
         cache_key (str): The key to use for caching the payload in Redis.
         redis_client (Redis): The Redis client instance.
         max_size_bytes (int): The maximum size of the payload in bytes. Default is 1MB.
-        ttl (int): The time-to-live for the cached payload in seconds. Default is 300.
+        ttl (int): The time-to-live for the cached payload in seconds. Default is 180.
 
     """
     if len(payload) <= max_size_bytes:

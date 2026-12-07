@@ -46,7 +46,7 @@ async def check_redis(
     """Checks whether both authentication and general Redis cache clients are reachable.
 
     Pings ``auth_redis_cache_client`` and ``non_auth_redis_cache_client``
-    sequentially, each with a 5-second timeout.
+    sequentially, each with a 2-second timeout.
 
     Args:
         auth_redis_cache_client: Active asynchronous Redis client used for
@@ -67,7 +67,7 @@ async def check_redis(
         return "auth redis cache server disconnected"
 
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(2):
             await auth_redis_cache_client.ping()
         auth_redis_server_status: str = "connected"
     except (TimeoutError, RedisError, OSError, RuntimeError) as e:
@@ -78,7 +78,7 @@ async def check_redis(
         return "non-auth redis cache server disconnected"
 
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(2):
             await non_auth_redis_cache_client.ping()
         non_auth_redis_server_status = "connected"
     except (TimeoutError, RedisError, OSError, RuntimeError) as e:
