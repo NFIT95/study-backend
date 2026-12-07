@@ -4,27 +4,30 @@ description: "Runs integration tests against Docker Compose PostgreSQL and mTLS 
 runs:
   using: "composite"
   steps:
-    - name: Set certificate key permissions and ownership for Alpine Postgres and Redis
+    - name: Set certificate permissions and ownership for Alpine Postgres and Redis
       run: |
+        chmod 755 certs
+        chmod 644 certs/*.crt
         chmod 600 certs/postgres.key
         sudo chown 70:70 certs/postgres.key
         chmod 644 certs/redis.key
       shell: bash
+
+    - name: Preflight Compose services and capture startup logs
+      shell: bash
+      run: |
+        if ! docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight up --build --wait; then
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight logs --no-color
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans || true
+          exit 1
+        fi
+        docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans
 
     - name: Run integration tests with pytest-docker
       env:
         COVERAGE_FILE: .coverage.integration
       run: poetry run pytest tests/integration -n 2 --tb=short --cov-report=html:htmlcov/integration
       shell: bash
-
-    - name: Dump Compose logs and tear down projects
-      if: always()
-      shell: bash
-      run: |
-        for project in study_backend_integration_master study_backend_integration_gw0 study_backend_integration_gw1; do
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -p "$project" logs --no-color || true
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -p "$project" down -v --remove-orphans || true
-        done
 
     - name: Upload integration test coverage HTML report
       uses: actions/upload-artifact@v7
