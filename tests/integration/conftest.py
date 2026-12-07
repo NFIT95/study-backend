@@ -54,7 +54,6 @@ class RedisUrls:
     rate_limit_url: str
     cache_password: str
     rate_limit_password: str
-    admin_password: str
 
 
 def _require_env(var_name: str) -> str:
@@ -397,7 +396,7 @@ async def clean_redis(redis_urls: RedisUrls) -> AsyncIterator[None]:
             port=redis_urls.port,
             db=db_index,
             username="admin",
-            password=redis_urls.admin_password,
+            password=redis_urls.cache_password,
             **_redis_ssl_kwargs(),
         )
         try:
@@ -414,7 +413,7 @@ async def admin_redis_client(redis_urls: RedisUrls) -> AsyncIterator[aioredis.Re
         port=redis_urls.port,
         db=0,
         username="admin",
-        password=redis_urls.admin_password,
+        password=redis_urls.cache_password,
         **_redis_ssl_kwargs(),
     )
     try:
