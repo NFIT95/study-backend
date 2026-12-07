@@ -97,7 +97,17 @@ Back-end engineering ideas include Udemy courses https://shorturl.at/FmYgW and h
 │   │           ├── test_router.py
 │   │           └── test_utils.py
 │   └── integration/                      # Live Docker PostgreSQL + Redis end-to-end tests
-│       └── conftest.py                   # pytest-docker setup, Alembic migration, seeder, httpx client
+│       ├── conftest.py                   # pytest-docker setup, Alembic migration, seeder, httpx client
+│       ├── test_auth_e2e_flow.py
+│       ├── test_auth_rejection_and_headers.py
+│       ├── test_cache_cold_miss_warm_hit.py
+│       ├── test_cache_key_isolation.py
+│       ├── test_crud_lifecycle.py
+│       ├── test_lifespan_and_readiness.py
+│       ├── test_migration_schema_parity.py
+│       ├── test_redis_db_isolation.py
+│       ├── test_sse_cursor_streaming.py
+│       └── test_write_after_read.py
 ├── Dockerfile                            # Python 3.13 + Poetry image running seeder then Uvicorn
 ├── docker-compose.yml                    # Full stack: db (TLS), redis (mTLS), migrate, backend
 ├── docker-compose.test.yml               # Override for integration tests (tmpfs PG + ephemeral ports)
