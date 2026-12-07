@@ -14,6 +14,8 @@ from redis.exceptions import RedisError
 from study_backend.routers.v1.configs import (
     ENRICHED_DELIVERIES_CACHE_TABLE,
     ENRICHED_TRADES_CACHE_TABLE,
+)
+from study_backend.routers.v1.queries_utils import (
     check_for_redis_cache_hit,
     generate_cache_key,
     get_paginated_response_data,
