@@ -1,6 +1,6 @@
 user default off
 user healthcheck on #563e5f228cc124e1e98452b6948347feb12f610731425b1b6e22dae8adb679bb resetkeys resetchannels -@all +ping
-user cache_client on #68be505faab5279312696f93f152f12fa7fe797cc4516fbaa341b471cb186699 resetkeys ~auth:study_backend:* ~non_auth:study_backend:* resetchannels -@all +get +set +setex +psetex +del +unlink +expire +pexpire +ttl +pttl +exists +select +ping
+user cache_client on #68be505faab5279312696f93f152f12fa7fe797cc4516fbaa341b471cb186699 resetkeys ~auth:study_backend:* ~non_auth:study_backend:* resetchannels -@all +get +set +setex +psetex +del +unlink +expire +pexpire +ttl +pttl +exists +select +ping +scan
 user rate_limiter on #20ae03eb7064815fcaf60341a20e7c76e2a488fc32d297a674ed52bc9575273a resetkeys ~LIMITS:LIMITER/study_backend:ratelimiter/* ~LIMITER/study_backend:ratelimiter/* ~study_backend:ratelimiter:* resetchannels -@all +get +set +incr +incrby +decr +del +expire +pexpire +ttl +pttl +exists +zadd +zcard +zrange +zremrangebyscore +eval +evalsha +script|load +script|exists +select +ping
 # local account not for api server
 user admin on #8670217360c035600e4c2565172c195ed62d72a480578b178b71247dd87c1c90 ~* &* +@all

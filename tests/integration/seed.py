@@ -378,17 +378,27 @@ async def seed_user(
 # ---------------------------------------------------------------------------
 
 
-async def seed_delivery_graph(
+async def seed_trade_graph(
     conn: AsyncConnection,
     *,
     suffix: str = "1",
+    trade_date: date = date(2026, 1, 15),
+    direction: str = "BUY",
+    quantity: Decimal | float = Decimal("1000.00"),
+    price_per_unit: Decimal | float = Decimal("78.50"),
+    created_at: datetime | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Seeds a complete, referentially valid trade -> shipment -> delivery graph.
+    """Seeds a referentially valid commodity -> unit -> product + counterparty -> trade graph.
 
     Args:
         conn: Active async database connection.
         suffix: Disambiguating suffix appended to unique names/codes when called
             multiple times within the same test.
+        trade_date: Trade execution date.
+        direction: Trade direction (for example, ``"BUY"`` or ``"SELL"``).
+        quantity: Traded quantity.
+        price_per_unit: Price per unit.
+        created_at: Optional explicit UTC timestamp for the trade row.
 
     Returns:
         dict[str, dict[str, Any]]: Mapping of entity keys to inserted row dicts.
@@ -408,6 +418,41 @@ async def seed_delivery_graph(
         ticker=f"BRN{suffix}",
     )
     counterparty = await seed_counterparty(conn, name=f"Acme Trading {suffix}")
+    trade = await seed_trade(
+        conn,
+        product_id=product["id"],
+        counterparty_id=counterparty["id"],
+        trade_date=trade_date,
+        direction=direction,
+        quantity=quantity,
+        price_per_unit=price_per_unit,
+        created_at=created_at,
+    )
+    return {
+        "commodity": commodity,
+        "unit_of_measure": unit,
+        "product": product,
+        "counterparty": counterparty,
+        "trade": trade,
+    }
+
+
+async def seed_delivery_graph(
+    conn: AsyncConnection,
+    *,
+    suffix: str = "1",
+) -> dict[str, dict[str, Any]]:
+    """Seeds a complete, referentially valid trade -> shipment -> delivery graph.
+
+    Args:
+        conn: Active async database connection.
+        suffix: Disambiguating suffix appended to unique names/codes when called
+            multiple times within the same test.
+
+    Returns:
+        dict[str, dict[str, Any]]: Mapping of entity keys to inserted row dicts.
+    """
+    trade_graph = await seed_trade_graph(conn, suffix=suffix)
     carrier = await seed_carrier(conn, name=f"North Sea Logistics {suffix}")
     origin = await seed_location(
         conn,
@@ -426,11 +471,6 @@ async def seed_delivery_graph(
         name=f"MV Atlantic Star {suffix}",
         registration_number=f"IMO-90000{suffix}",
     )
-    trade = await seed_trade(
-        conn,
-        product_id=product["id"],
-        counterparty_id=counterparty["id"],
-    )
     shipment = await seed_shipment(
         conn,
         transport_asset_id=transport_asset["id"],
@@ -440,21 +480,17 @@ async def seed_delivery_graph(
     )
     delivery = await seed_delivery(
         conn,
-        trade_id=trade["id"],
+        trade_id=trade_graph["trade"]["id"],
         location_id=destination["id"],
         shipment_id=shipment["id"],
     )
     return {
-        "commodity": commodity,
-        "unit_of_measure": unit,
-        "product": product,
-        "counterparty": counterparty,
+        **trade_graph,
         "carrier": carrier,
         "origin_location": origin,
         "destination_location": destination,
         "transport_mode": transport_mode,
         "transport_asset": transport_asset,
-        "trade": trade,
         "shipment": shipment,
         "delivery": delivery,
     }

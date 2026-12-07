@@ -159,7 +159,7 @@ async def test_http_read_endpoint_serves_from_postgres_when_non_auth_redis_fails
         unreachable_redis_client: Redis client pointed at an unreachable port.
     """
     seeded_product = await seed_product(
-        db_connection, commodity_id=1, default_unit_id=1, name="Carbon", category="Emissions"
+        db_connection, commodity_id=1, default_unit_id=1, name="Carbon"
     )
 
     async def _broken_non_auth_redis() -> aioredis.Redis:
