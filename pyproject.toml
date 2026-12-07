@@ -29,14 +29,21 @@ dependencies = [
     "pytest-asyncio==1.5.0",
     "pytest-xdist==3.8.0",
     "pytest-docker==3.2.6",
-    "httpx==0.29.0"
+    "httpx==0.29.0",
+    "anyio==4.14.2",
+    "certifi==2026.10.19",
+    "urllib3==2.8.0",
+    "msgpack==1.2.3",
+    "filelock==4.3.0",
+    "pylint==4.0.9",
+    "dulwich (==1.2.8)"
 ]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "==9.0.3"
 pytest-cov = "==6.1.1"
 ruff = "==0.15.10"
-pylint = "==4.0.4"
+pylint = "==4.0.9"
 pyright = "==1.1.414"
 pip-audit = "==2.10.0"
 bandit = "==1.9.2"
