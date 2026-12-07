@@ -22,11 +22,7 @@ runs:
       shell: bash
 
     - name: Upgrade tooling packages in system environment
-      run: pip install --upgrade "pip>=26.2.0" "dulwich>=1.2.9"
-      shell: bash
-
-    - name: Upgrade tooling packages flagged by pip-audit
-      run: poetry run pip install --upgrade "pip>=26.2.0" "dulwich>=1.2.9"
+      run: pip install --upgrade "pip=26.3" "dulwich=1.2.22"
       shell: bash
 
     - name: Install dependencies

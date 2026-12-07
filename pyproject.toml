@@ -36,7 +36,8 @@ dependencies = [
     "msgpack==1.2.3",
     "filelock==4.3.0",
     "pylint==4.0.9",
-    "dulwich (==1.2.8)"
+    "dulwich==1.2.22",
+    "pip==26.3"
 ]
 
 [tool.poetry.group.dev.dependencies]
