@@ -35,7 +35,7 @@ jobs:
       - name: Code Quality
         uses: ./.github/actions/code_quality
 
-  unit-test-code-coverage:
+  unit-tests:
     needs: code-quality
     runs-on: ubuntu-latest
     steps:
