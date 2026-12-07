@@ -200,7 +200,7 @@ def postgres_urls(docker_ip: str, docker_services: Any) -> PostgresUrls:
         except psycopg.Error:
             return False
 
-    docker_services.wait_until_responsive(timeout=1200.0, pause=0.5, check=_is_ready)
+    docker_services.wait_until_responsive(timeout=600.0, pause=0.5, check=_is_ready)
 
     return PostgresUrls(
         host=docker_ip,
@@ -242,10 +242,12 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
         RedisUrls: Connection URLs for DB 0 (auth), DB 1 (non-auth), and DB 2 (rate limit).
     """
     port = docker_services.port_for("redis", 6379)
-    cache_pw = _require_env("REDIS_ADMIN_PASSWORD")
+    cache_pw = _require_env("REDIS_CACHE_PASSWORD")
     rate_limit_pw = _require_env("REDIS_RATE_LIMIT_PASSWORD")
+    last_error: Exception | None = None
 
     def _is_ready() -> bool:
+        nonlocal last_error
         client = redis.Redis(
             host=docker_ip,
             port=port,
@@ -257,12 +259,19 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
         )
         try:
             return bool(client.ping())
-        except redis.RedisError:
+        except redis.RedisError as exc:
+            last_error = exc
             return False
         finally:
             client.close()
 
-    docker_services.wait_until_responsive(timeout=1200.0, pause=0.5, check=_is_ready)
+    try:
+        docker_services.wait_until_responsive(timeout=30.0, pause=0.5, check=_is_ready)
+    except Exception as exc:
+        error_msg: str = (
+            f"Redis readiness timed out on {docker_ip}:{port}; last error: {last_error!r}"
+        )
+        raise RuntimeError(error_msg) from exc
 
     enc_cache_pw = quote_plus(cache_pw)
     enc_rl_pw = quote_plus(rate_limit_pw)
