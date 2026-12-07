@@ -49,7 +49,7 @@ jobs:
   #       uses: ./.github/actions/unit_test
 
   integration-tests:
-    needs: code-quality
+    #needs: code-quality
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo with submodules
