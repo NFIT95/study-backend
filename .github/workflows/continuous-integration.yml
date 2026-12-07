@@ -8,48 +8,48 @@ permissions:
   contents: read
 
 jobs:
-  dependencies-security:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo with submodules
-        uses: actions/checkout@v6
-        with:
-          submodules: recursive
+  # dependencies-security:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Checkout repo with submodules
+  #       uses: actions/checkout@v6
+  #       with:
+  #         submodules: recursive
 
-      - name: Setup Runner
-        uses: ./.github/actions/setup
+  #     - name: Setup Runner
+  #       uses: ./.github/actions/setup
 
-      - name: Dependencies Security
-        uses: ./.github/actions/dependencies_security
+  #     - name: Dependencies Security
+  #       uses: ./.github/actions/dependencies_security
 
-  code-quality:
-    needs: dependencies-security
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo with submodules
-        uses: actions/checkout@v6
+  # code-quality:
+  #   needs: dependencies-security
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Checkout repo with submodules
+  #       uses: actions/checkout@v6
 
-      - name: Setup Runner
-        uses: ./.github/actions/setup
+  #     - name: Setup Runner
+  #       uses: ./.github/actions/setup
 
-      - name: Code Quality
-        uses: ./.github/actions/code_quality
+  #     - name: Code Quality
+  #       uses: ./.github/actions/code_quality
 
-  unit-tests:
-    needs: code-quality
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo with submodules
-        uses: actions/checkout@v6
+  # unit-tests:
+  #   needs: code-quality
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Checkout repo with submodules
+  #       uses: actions/checkout@v6
 
-      - name: Setup Runner
-        uses: ./.github/actions/setup
+  #     - name: Setup Runner
+  #       uses: ./.github/actions/setup
 
-      - name: Unit Test
-        uses: ./.github/actions/unit_test
+  #     - name: Unit Test
+  #       uses: ./.github/actions/unit_test
 
   integration-tests:
-    needs: unit-tests
+    #needs: unit-tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo with submodules

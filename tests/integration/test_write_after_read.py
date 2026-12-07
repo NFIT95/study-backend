@@ -5,7 +5,7 @@ import pytest
 import sqlalchemy as sa
 from redis.asyncio import Redis as AsyncRedis
 
-from study_backend.routers.v1.queries_utils import ENRICHED_TRADES_CACHE_TABLE
+from study_backend.routers.v1.configs import ENRICHED_TRADES_CACHE_TABLE
 
 pytestmark = pytest.mark.integration
 
