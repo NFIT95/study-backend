@@ -1,196 +1,265 @@
-"""Module to store reusable PostgreSQL seed helpers for integration tests."""
+"""Module to store database seeding helpers for integration tests against the ``oltp`` schema."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from study_backend.routers.v1.auth.utils import get_password_hash
+TABLES: dict[str, str] = {
+    "commodity": "oltp.commodities",
+    "unit_of_measure": "oltp.units_of_measure",
+    "product": "oltp.products",
+    "counterparty": "oltp.counterparties",
+    "carrier": "oltp.carriers",
+    "location": "oltp.locations",
+    "transport_mode": "oltp.transport_modes",
+    "transport_asset": "oltp.transport_assets",
+    "trade": "oltp.trades",
+    "shipment": "oltp.shipments",
+    "delivery": "oltp.deliveries",
+    "user": "oltp.users",
+}
 
 
-async def seed_user(
-    conn: AsyncConnection,
-    username: str = "test_user",
-    password: str = "StrongTestPassword123!",
-    is_active: bool = True,
-    user_uuid: UUID | None = None,
-    created_at: datetime | None = None,
-) -> dict[str, Any]:
-    """Inserts a user into ``oltp.users`` with a real Argon2 password hash.
+def _utc_now() -> datetime:
+    """Returns the current timezone-aware UTC timestamp."""
+    return datetime.now(UTC)
 
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        username: Unique username for login.
-        password: Plaintext password to hash before inserting.
-        is_active: Whether the account is active.
-        user_uuid: Optional deterministic UUID; generates a new ``uuid4`` if omitted.
-        created_at: Optional creation timestamp; defaults to current UTC time.
 
-    Returns:
-        dict[str, Any]: The inserted user row mapping.
+def _hash_password(password: str) -> str:
+    """Hashes a plaintext password using the application's password hasher.
+
+    Replace this helper's body with your app's hashing function (for example,
+    ``from study_backend.auth.security import hash_password``) if it uses a
+    different algorithm or configuration.
     """
-    uid = user_uuid or uuid4()
-    ts = created_at or datetime.now(UTC)
-    hashed_password = get_password_hash(password)
+    from pwdlib import PasswordHash
 
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.users (user_uuid, username, hashed_password, is_active, created_at)
-            VALUES (:user_uuid, :username, :hashed_password, :is_active, :created_at)
-            RETURNING *
-            """
-        ),
-        {
-            "user_uuid": uid,
-            "username": username,
-            "hashed_password": hashed_password,
-            "is_active": is_active,
-            "created_at": ts,
-        },
-    )
+    return PasswordHash.recommended().hash(password)
+
+
+async def _insert_returning(
+    conn: AsyncConnection,
+    table_key: str,
+    values: dict[str, Any],
+) -> dict[str, Any]:
+    """Inserts a row into an ``oltp`` table, commits, and returns the inserted row."""
+    table_name = TABLES[table_key]
+    columns = ", ".join(values.keys())
+    placeholders = ", ".join(f":{col}" for col in values)
+    stmt = text(f"INSERT INTO {table_name} ({columns}) VALUES ({placeholders}) RETURNING *")
+    result = await conn.execute(stmt, values)
     row = dict(result.mappings().one())
     await conn.commit()
     return row
+
+
+# ---------------------------------------------------------------------------
+# 1. Product & Measurement Master Data
+# ---------------------------------------------------------------------------
+
+
+async def seed_commodity(
+    conn: AsyncConnection,
+    *,
+    name: str = "Crude Oil",
+    created_at: datetime | None = None,
+    updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts a ``COMMODITY`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "commodity",
+        {
+            "name": name,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
+    )
+
+
+async def seed_unit_of_measure(
+    conn: AsyncConnection,
+    *,
+    code: str = "BBL",
+    description: str = "Barrel",
+    created_at: datetime | None = None,
+    updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts a ``UNIT_OF_MEASURE`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "unit_of_measure",
+        {
+            "code": code,
+            "description": description,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
+    )
 
 
 async def seed_product(
     conn: AsyncConnection,
     *,
-    name: str = "Power",
-    category: str = "Energy",
+    commodity_id: int,
+    default_unit_id: int,
+    name: str = "Brent Crude",
+    grade_code: str = "BRENT-01",
+    ticker: str = "BRN",
     created_at: datetime | None = None,
+    updated_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.products``.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        name: Product name.
-        category: Product category.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted product row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.products (name, category, created_at)
-            VALUES (:name, :category, :created_at)
-            RETURNING *
-            """
-        ),
-        {"name": name, "category": category, "created_at": ts},
+    """Inserts a ``PRODUCT`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "product",
+        {
+            "commodity_id": commodity_id,
+            "default_unit_id": default_unit_id,
+            "name": name,
+            "grade_code": grade_code,
+            "ticker": ticker,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
+
+
+# ---------------------------------------------------------------------------
+# 2. Parties & Locations Master Data
+# ---------------------------------------------------------------------------
 
 
 async def seed_counterparty(
     conn: AsyncConnection,
     *,
-    name: str = "Acme Energy Ltd",
-    country: str = "UK",
+    name: str = "Acme Trading Ltd",
+    counterparty_type: str = "BUYER",
+    status: str = "ACTIVE",
     created_at: datetime | None = None,
+    updated_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.counterparties``.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        name: Counterparty name.
-        country: Counterparty country code or name.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted counterparty row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.counterparties (name, country, created_at)
-            VALUES (:name, :country, :created_at)
-            RETURNING *
-            """
-        ),
-        {"name": name, "country": country, "created_at": ts},
+    """Inserts a ``COUNTERPARTY`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "counterparty",
+        {
+            "name": name,
+            "type": counterparty_type,
+            "status": status,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
+
+
+async def seed_carrier(
+    conn: AsyncConnection,
+    *,
+    name: str = "North Sea Logistics",
+    contact_info: str = "ops@northsealogistics.example",
+    created_at: datetime | None = None,
+    updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts a ``CARRIER`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "carrier",
+        {
+            "name": name,
+            "contact_info": contact_info,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
+    )
 
 
 async def seed_location(
     conn: AsyncConnection,
     *,
-    name: str = "Rotterdam Hub",
-    city: str = "Rotterdam",
+    name: str = "Rotterdam Terminal",
+    region: str = "EMEA",
+    capacity: Decimal | float = Decimal("100000.00"),
     created_at: datetime | None = None,
+    updated_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.locations``.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        name: Location display name.
-        city: City name.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted location row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.locations (name, city, created_at)
-            VALUES (:name, :city, :created_at)
-            RETURNING *
-            """
-        ),
-        {"name": name, "city": city, "created_at": ts},
+    """Inserts a ``LOCATION`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "location",
+        {
+            "name": name,
+            "region": region,
+            "capacity": capacity,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
 
 
-async def seed_shipment(
+# ---------------------------------------------------------------------------
+# 3. Transport Master Data
+# ---------------------------------------------------------------------------
+
+
+async def seed_transport_mode(
     conn: AsyncConnection,
     *,
-    tracking_number: str = "TRK-0001",
-    carrier: str = "Maersk",
+    name: str = "VESSEL",
     created_at: datetime | None = None,
+    updated_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.shipments``.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        tracking_number: Unique shipment tracking identifier.
-        carrier: Shipping carrier name.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted shipment row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.shipments (tracking_number, carrier, created_at)
-            VALUES (:tracking_number, :carrier, :created_at)
-            RETURNING *
-            """
-        ),
-        {"tracking_number": tracking_number, "carrier": carrier, "created_at": ts},
+    """Inserts a ``TRANSPORT_MODE`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "transport_mode",
+        {
+            "name": name,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
+
+
+async def seed_transport_asset(
+    conn: AsyncConnection,
+    *,
+    transport_mode_id: int,
+    name: str = "MV Atlantic Star",
+    registration_number: str = "IMO-9000001",
+    capacity: Decimal | float = Decimal("50000.00"),
+    created_at: datetime | None = None,
+    updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts a ``TRANSPORT_ASSET`` row and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
+        conn,
+        "transport_asset",
+        {
+            "transport_mode_id": transport_mode_id,
+            "name": name,
+            "registration_number": registration_number,
+            "capacity": capacity,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# 4. Transactional Data (Append-Only Events)
+# ---------------------------------------------------------------------------
 
 
 async def seed_trade(
@@ -198,50 +267,53 @@ async def seed_trade(
     *,
     product_id: int,
     counterparty_id: int,
+    trade_date: date = date(2026, 1, 15),
     direction: str = "BUY",
-    quantity: Decimal = Decimal("100.00"),
-    price: Decimal = Decimal("45.50"),
+    quantity: Decimal | float = Decimal("1000.00"),
+    price_per_unit: Decimal | float = Decimal("78.50"),
     created_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.trades`` referencing existing product and counterparty IDs.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        product_id: Foreign key referencing ``oltp.products.id``.
-        counterparty_id: Foreign key referencing ``oltp.counterparties.id``.
-        direction: Trade direction (e.g., ``"BUY"`` or ``"SELL"``).
-        quantity: Trade quantity.
-        price: Unit trade price.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted trade row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.trades (
-                product_id, counterparty_id, direction, quantity, price, created_at
-            )
-            VALUES (
-                :product_id, :counterparty_id, :direction, :quantity, :price, :created_at
-            )
-            RETURNING *
-            """
-        ),
+    """Inserts an append-only ``TRADE`` row and returns the created record."""
+    return await _insert_returning(
+        conn,
+        "trade",
         {
             "product_id": product_id,
             "counterparty_id": counterparty_id,
+            "trade_date": trade_date,
             "direction": direction,
             "quantity": quantity,
-            "price": price,
-            "created_at": ts,
+            "price_per_unit": price_per_unit,
+            "created_at": created_at or _utc_now(),
         },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
+
+
+async def seed_shipment(
+    conn: AsyncConnection,
+    *,
+    transport_asset_id: int,
+    carrier_id: int,
+    origin_location_id: int,
+    destination_location_id: int,
+    estimated_arrival: date = date(2026, 1, 25),
+    actual_arrival: date | None = date(2026, 1, 26),
+    created_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts an append-only ``SHIPMENT`` row and returns the created record."""
+    return await _insert_returning(
+        conn,
+        "shipment",
+        {
+            "transport_asset_id": transport_asset_id,
+            "carrier_id": carrier_id,
+            "origin_location_id": origin_location_id,
+            "destination_location_id": destination_location_id,
+            "estimated_arrival": estimated_arrival,
+            "actual_arrival": actual_arrival,
+            "created_at": created_at or _utc_now(),
+        },
+    )
 
 
 async def seed_delivery(
@@ -250,116 +322,139 @@ async def seed_delivery(
     trade_id: int,
     location_id: int,
     shipment_id: int,
-    status: str = "DELIVERED",
-    delivery_date: str = "2026-03-01",
+    delivered_quantity: Decimal | float = Decimal("1000.00"),
+    delivery_date: date = date(2026, 1, 26),
+    status: str = "COMPLETED",
     created_at: datetime | None = None,
 ) -> dict[str, Any]:
-    """Inserts a row into ``oltp.deliveries`` referencing trade, location, and shipment IDs.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        trade_id: Foreign key referencing ``oltp.trades.id``.
-        location_id: Foreign key referencing ``oltp.locations.id``.
-        shipment_id: Foreign key referencing ``oltp.shipments.id``.
-        status: Delivery status string.
-        delivery_date: ISO date string for the delivery.
-        created_at: Optional creation timestamp; defaults to current UTC time.
-
-    Returns:
-        dict[str, Any]: The inserted delivery row mapping.
-    """
-    ts = created_at or datetime.now(UTC)
-    result = await conn.execute(
-        text(
-            """
-            INSERT INTO oltp.deliveries (
-                trade_id, location_id, shipment_id, status, delivery_date, created_at
-            )
-            VALUES (
-                :trade_id, :location_id, :shipment_id, :status, :delivery_date, :created_at
-            )
-            RETURNING *
-            """
-        ),
+    """Inserts an append-only ``DELIVERY`` row and returns the created record."""
+    return await _insert_returning(
+        conn,
+        "delivery",
         {
             "trade_id": trade_id,
             "location_id": location_id,
             "shipment_id": shipment_id,
-            "status": status,
+            "delivered_quantity": delivered_quantity,
             "delivery_date": delivery_date,
-            "created_at": ts,
+            "status": status,
+            "created_at": created_at or _utc_now(),
         },
     )
-    row = dict(result.mappings().one())
-    await conn.commit()
-    return row
 
 
-async def seed_trade_graph(
+# ---------------------------------------------------------------------------
+# 5. System & Security Data
+# ---------------------------------------------------------------------------
+
+
+async def seed_user(
     conn: AsyncConnection,
     *,
-    direction: str = "BUY",
-    price: Decimal = Decimal("45.50"),
+    username: str = "integration_tester",
+    password: str = "StrongPassword123!",
+    hashed_password: str | None = None,
+    is_active: bool = True,
     created_at: datetime | None = None,
-) -> dict[str, dict[str, Any]]:
-    """Seeds a complete product -> counterparty -> trade FK graph.
-
-    Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        direction: Trade direction.
-        price: Unit trade price.
-        created_at: Optional creation timestamp applied to the trade row.
-
-    Returns:
-        dict[str, dict[str, Any]]: Mapping with ``"product"``, ``"counterparty"``,
-        and ``"trade"`` row dictionaries.
-    """
-    product = await seed_product(conn)
-    counterparty = await seed_counterparty(conn)
-    trade = await seed_trade(
+    updated_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Inserts a ``USER`` row with a hashed password and returns the created record."""
+    now = _utc_now()
+    return await _insert_returning(
         conn,
-        product_id=product["id"],
-        counterparty_id=counterparty["id"],
-        direction=direction,
-        price=price,
-        created_at=created_at,
+        "user",
+        {
+            "username": username,
+            "hashed_password": hashed_password or _hash_password(password),
+            "is_active": is_active,
+            "created_at": created_at or now,
+            "updated_at": updated_at or created_at or now,
+        },
     )
-    return {"product": product, "counterparty": counterparty, "trade": trade}
+
+
+# ---------------------------------------------------------------------------
+# Composite Graph Helpers
+# ---------------------------------------------------------------------------
 
 
 async def seed_delivery_graph(
     conn: AsyncConnection,
     *,
-    status: str = "DELIVERED",
-    delivery_date: str = "2026-03-01",
-    created_at: datetime | None = None,
+    suffix: str = "1",
 ) -> dict[str, dict[str, Any]]:
-    """Seeds the full delivery FK chain (product, counterparty, trade, location, shipment, delivery).
+    """Seeds a complete, referentially valid trade -> shipment -> delivery graph.
 
     Args:
-        conn: Active asynchronous SQLAlchemy connection.
-        status: Delivery status string.
-        delivery_date: ISO delivery date string.
-        created_at: Optional creation timestamp applied to the delivery row.
+        conn: Active async database connection.
+        suffix: Disambiguating suffix appended to unique names/codes when called
+            multiple times within the same test.
 
     Returns:
-        dict[str, dict[str, Any]]: Mapping containing every seeded parent and child row.
+        dict[str, dict[str, Any]]: Mapping of entity keys to inserted row dicts.
     """
-    trade_graph = await seed_trade_graph(conn)
-    location = await seed_location(conn)
-    shipment = await seed_shipment(conn)
+    commodity = await seed_commodity(conn, name=f"Crude Oil {suffix}")
+    unit = await seed_unit_of_measure(
+        conn,
+        code=f"BBL{suffix}",
+        description=f"Barrel {suffix}",
+    )
+    product = await seed_product(
+        conn,
+        commodity_id=commodity["id"],
+        default_unit_id=unit["id"],
+        name=f"Brent Crude {suffix}",
+        grade_code=f"BRENT-{suffix}",
+        ticker=f"BRN{suffix}",
+    )
+    counterparty = await seed_counterparty(conn, name=f"Acme Trading {suffix}")
+    carrier = await seed_carrier(conn, name=f"North Sea Logistics {suffix}")
+    origin = await seed_location(
+        conn,
+        name=f"Aberdeen Port {suffix}",
+        region="UK",
+    )
+    destination = await seed_location(
+        conn,
+        name=f"Rotterdam Terminal {suffix}",
+        region="EMEA",
+    )
+    transport_mode = await seed_transport_mode(conn, name=f"VESSEL-{suffix}")
+    transport_asset = await seed_transport_asset(
+        conn,
+        transport_mode_id=transport_mode["id"],
+        name=f"MV Atlantic Star {suffix}",
+        registration_number=f"IMO-90000{suffix}",
+    )
+    trade = await seed_trade(
+        conn,
+        product_id=product["id"],
+        counterparty_id=counterparty["id"],
+    )
+    shipment = await seed_shipment(
+        conn,
+        transport_asset_id=transport_asset["id"],
+        carrier_id=carrier["id"],
+        origin_location_id=origin["id"],
+        destination_location_id=destination["id"],
+    )
     delivery = await seed_delivery(
         conn,
-        trade_id=trade_graph["trade"]["id"],
-        location_id=location["id"],
+        trade_id=trade["id"],
+        location_id=destination["id"],
         shipment_id=shipment["id"],
-        status=status,
-        delivery_date=delivery_date,
-        created_at=created_at,
     )
     return {
-        **trade_graph,
-        "location": location,
+        "commodity": commodity,
+        "unit_of_measure": unit,
+        "product": product,
+        "counterparty": counterparty,
+        "carrier": carrier,
+        "origin_location": origin,
+        "destination_location": destination,
+        "transport_mode": transport_mode,
+        "transport_asset": transport_asset,
+        "trade": trade,
         "shipment": shipment,
         "delivery": delivery,
     }

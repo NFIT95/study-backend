@@ -10,7 +10,7 @@ import pytest
 import redis.asyncio as aioredis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from tests.integration.seed import seed_product, seed_trade_graph
+from tests.integration.seed import seed_product, seed_trade_graph, seed_user
 
 
 def _parse_sse_events(raw_body: str) -> list[dict[str, Any]]:
