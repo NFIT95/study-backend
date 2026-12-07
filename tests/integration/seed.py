@@ -64,6 +64,7 @@ async def _insert_returning(
 async def seed_commodity(
     conn: AsyncConnection,
     *,
+    input_id: int = 1,
     name: str = "Crude Oil",
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
@@ -74,6 +75,7 @@ async def seed_commodity(
         conn,
         "commodity",
         {
+            "id": input_id,
             "name": name,
             "created_at": created_at or now,
             "updated_at": updated_at or created_at or now,
