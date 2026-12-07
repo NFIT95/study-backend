@@ -4,24 +4,24 @@ description: "Runs integration tests against Docker Compose PostgreSQL and mTLS 
 runs:
   using: "composite"
   steps:
-    - name: Set certificate permissions and ownership for Alpine Postgres and Redis
-      run: |
-        chmod 755 certs
-        chmod 644 certs/*.crt
-        chmod 600 certs/postgres.key
-        sudo chown 70:70 certs/postgres.key
-        chmod 644 certs/redis.key
-      shell: bash
+    # - name: Set certificate permissions and ownership for Alpine Postgres and Redis
+    #   run: |
+    #     chmod 755 certs
+    #     chmod 644 certs/*.crt
+    #     chmod 600 certs/postgres.key
+    #     sudo chown 70:70 certs/postgres.key
+    #     chmod 644 certs/redis.key
+    #   shell: bash
 
-    - name: Preflight Compose services and capture startup logs
-      shell: bash
-      run: |
-        if ! docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight up --build --wait; then
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight logs --no-color
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans || true
-          exit 1
-        fi
-        docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans
+    # - name: Preflight Compose services and capture startup logs
+    #   shell: bash
+    #   run: |
+    #     if ! docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight up --build --wait; then
+    #       docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight logs --no-color
+    #       docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans || true
+    #       exit 1
+    #     fi
+    #     docker compose -f docker-compose.yml -f docker-compose.test.yml -p ci_preflight down -v --remove-orphans
 
     - name: Run integration tests with pytest-docker
       env:

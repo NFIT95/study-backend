@@ -1,5 +1,6 @@
 """Module to store integration test fixtures backed by Docker Compose PostgreSQL and mTLS Redis."""
 
+import importlib
 import os
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
@@ -54,6 +55,7 @@ class RedisUrls:
     rate_limit_url: str
     cache_password: str
     rate_limit_password: str
+    admin_password: str
 
 
 def _require_env(var_name: str) -> str:
@@ -70,7 +72,10 @@ def _require_env(var_name: str) -> str:
     """
     value = os.getenv(var_name)
     if not value:
-        error_msg: str = f"Missing required environment variable '{var_name}' for integration tests. Ensure .env is present!"
+        error_msg: str = (
+            f"Missing required environment variable '{var_name}' for integration tests. "
+            "Ensure .env is present!"
+        )
         raise RuntimeError(error_msg)
     return value
 
@@ -127,6 +132,60 @@ def _redis_ssl_kwargs() -> dict[str, Any]:
     }
 
 
+def _is_base_settings_instance(obj: Any) -> bool:
+    """Checks whether an object is a Pydantic ``BaseSettings`` instance."""
+    return not isinstance(obj, type) and any(
+        cls.__name__ == "BaseSettings" for cls in type(obj).__mro__
+    )
+
+
+def _refresh_study_backend_settings() -> list[tuple[Any, dict[str, Any]]]:
+    """Reloads cached ``study_backend.settings`` objects from current ``os.environ``.
+
+    Returns:
+        list[tuple[Any, dict[str, Any]]]: Snapshots of original singleton field
+        values to restore during teardown.
+    """
+    snapshots: list[tuple[Any, dict[str, Any]]] = []
+    settings_mod = importlib.import_module("study_backend.settings")
+
+    get_settings = getattr(settings_mod, "get_settings", None)
+    if callable(get_settings) and hasattr(get_settings, "cache_clear"):
+        get_settings.cache_clear()
+
+    seen_ids: set[int] = set()
+    for obj in vars(settings_mod).values():
+        if not _is_base_settings_instance(obj) or id(obj) in seen_ids:
+            continue
+        seen_ids.add(id(obj))
+        model_fields = getattr(type(obj), "model_fields", None)
+        if not model_fields:
+            continue
+        fresh = type(obj)()
+        old_values = {name: getattr(obj, name) for name in model_fields}
+        snapshots.append((obj, old_values))
+        for name in model_fields:
+            object.__setattr__(obj, name, getattr(fresh, name))
+
+    return snapshots
+
+
+def _restore_study_backend_settings(snapshots: list[tuple[Any, dict[str, Any]]]) -> None:
+    """Restores original ``study_backend.settings`` singleton fields and clears caches.
+
+    Args:
+        snapshots: Original field snapshots captured by ``_refresh_study_backend_settings``.
+    """
+    for obj, old_values in snapshots:
+        for name, old_val in old_values.items():
+            object.__setattr__(obj, name, old_val)
+
+    settings_mod = importlib.import_module("study_backend.settings")
+    get_settings = getattr(settings_mod, "get_settings", None)
+    if callable(get_settings) and hasattr(get_settings, "cache_clear"):
+        get_settings.cache_clear()
+
+
 # ---------------------------------------------------------------------------
 # pytest-docker hooks
 # ---------------------------------------------------------------------------
@@ -181,6 +240,7 @@ def postgres_urls(docker_ip: str, docker_services: Any) -> PostgresUrls:
     admin_pw = _require_env("POSTGRES_PASSWORD")
     migrator_pw = _require_env("POSTGRES_MIGRATOR_PASSWORD")
     app_pw = _require_env("POSTGRES_APP_PASSWORD")
+    last_error: Exception | None = None
 
     migrator_psycopg_url = _build_pg_url(
         user="oltp_migrator",
@@ -192,14 +252,22 @@ def postgres_urls(docker_ip: str, docker_services: Any) -> PostgresUrls:
     )
 
     def _is_ready() -> bool:
+        nonlocal last_error
         try:
             with psycopg.connect(migrator_psycopg_url, connect_timeout=2) as conn:
                 conn.execute("SELECT 1")
             return True
-        except psycopg.Error:
+        except psycopg.Error as exc:
+            last_error = exc
             return False
 
-    docker_services.wait_until_responsive(timeout=600.0, pause=0.5, check=_is_ready)
+    try:
+        docker_services.wait_until_responsive(timeout=60.0, pause=0.5, check=_is_ready)
+    except Exception as exc:
+        error_msg: str = (
+            f"PostgreSQL readiness timed out on {docker_ip}:{port}; last error: {last_error!r}"
+        )
+        raise RuntimeError(error_msg) from exc
 
     return PostgresUrls(
         host=docker_ip,
@@ -243,6 +311,7 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
     port = docker_services.port_for("redis", 6379)
     cache_pw = _require_env("REDIS_CACHE_PASSWORD")
     rate_limit_pw = _require_env("REDIS_RATE_LIMIT_PASSWORD")
+    admin_pw = _require_env("REDIS_ADMIN_PASSWORD")
     last_error: Exception | None = None
 
     def _is_ready() -> bool:
@@ -282,6 +351,7 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
         rate_limit_url=f"rediss://rate_limiter:{enc_rl_pw}@{docker_ip}:{port}/2",
         cache_password=cache_pw,
         rate_limit_password=rate_limit_pw,
+        admin_password=admin_pw,
     )
 
 
@@ -315,7 +385,7 @@ def integration_app_env(
     redis_urls: RedisUrls,
     apply_migrations: None,  # noqa: ARG001
 ) -> Iterator[None]:
-    """Exports test PostgreSQL, mTLS Redis, and cert paths into ``os.environ``.
+    """Exports test PostgreSQL, mTLS Redis, and cert paths into ``os.environ`` and settings.
 
     Args:
         postgres_urls: Live test PostgreSQL URLs.
@@ -336,6 +406,7 @@ def integration_app_env(
     }
     previous = {key: os.environ.get(key) for key in overrides}
     os.environ.update(overrides)
+    snapshots = _refresh_study_backend_settings()
     try:
         yield
     finally:
@@ -344,6 +415,7 @@ def integration_app_env(
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = old_val
+        _restore_study_backend_settings(snapshots)
 
 
 # ---------------------------------------------------------------------------
@@ -396,7 +468,7 @@ async def clean_redis(redis_urls: RedisUrls) -> AsyncIterator[None]:
             port=redis_urls.port,
             db=db_index,
             username="admin",
-            password=redis_urls.cache_password,
+            password=redis_urls.admin_password,
             **_redis_ssl_kwargs(),
         )
         try:
@@ -413,7 +485,7 @@ async def admin_redis_client(redis_urls: RedisUrls) -> AsyncIterator[aioredis.Re
         port=redis_urls.port,
         db=0,
         username="admin",
-        password=redis_urls.cache_password,
+        password=redis_urls.admin_password,
         **_redis_ssl_kwargs(),
     )
     try:

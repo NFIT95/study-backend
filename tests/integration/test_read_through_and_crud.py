@@ -15,36 +15,8 @@ from tests.integration.seed import (
     seed_delivery_graph,
     seed_product,
     seed_trade_graph,
+    seed_user,
 )
-
-
-@pytest.fixture
-async def auth_headers(
-    async_client: httpx.AsyncClient,
-    db_connection: AsyncConnection,
-) -> dict[str, str]:
-    """Seeds an active user, logs in, and returns a Bearer ``Authorization`` header dict.
-
-    Args:
-        async_client: Live ASGI HTTP client.
-        db_connection: Active connection to the test PostgreSQL database.
-
-    Returns:
-        dict[str, str]: Header dictionary containing a valid Bearer token.
-    """
-    await seed_user(
-        db_connection,
-        username="crud_tester",
-        password="StrongPassword123!",
-        is_active=True,
-    )
-    login_resp = await async_client.post(
-        "/v1/auth/login",
-        data={"username": "crud_tester", "password": "StrongPassword123!"},
-    )
-    assert login_resp.status_code == 200
-    token = login_resp.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
