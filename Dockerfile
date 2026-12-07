@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1=1 \
 
 RUN pip install --no-cache-dir "poetry==$POETRY_VERSION"
 
-COPY pyproject.toml poetry.lock ./
+COPY pyproject.toml poetry.lock README.md ./
 
 RUN poetry check && \
     poetry install \
