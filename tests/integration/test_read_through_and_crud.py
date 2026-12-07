@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import httpx
+import pytest
 import redis.asyncio as aioredis
 from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncConnection

@@ -54,6 +54,7 @@ class RedisUrls:
     rate_limit_url: str
     cache_password: str
     rate_limit_password: str
+    admin_password: str
 
 
 def _require_env(var_name: str) -> str:
@@ -146,13 +147,17 @@ def docker_compose_file() -> list[str]:
 
 
 @pytest.fixture(scope="session")
-def docker_compose_project_name() -> str:
-    """Isolates the test Compose project from any running local dev stack.
+def docker_compose_project_name(worker_id: str) -> str:
+    """Isolates each xdist worker's Compose stack from other workers and local dev.
+
+    Args:
+        worker_id: Worker identifier provided by ``pytest-xdist`` (or ``"master"``
+            when running without parallel workers).
 
     Returns:
-        str: Dedicated Docker Compose project name for integration tests.
+        str: Worker-scoped Docker Compose project name.
     """
-    return "study_backend_integration_test"
+    return f"study_backend_integration_{worker_id}"
 
 
 # ---------------------------------------------------------------------------
@@ -237,7 +242,7 @@ def redis_urls(docker_ip: str, docker_services: Any) -> RedisUrls:
         RedisUrls: Connection URLs for DB 0 (auth), DB 1 (non-auth), and DB 2 (rate limit).
     """
     port = docker_services.port_for("redis", 6379)
-    cache_pw = _require_env("REDIS_CACHE_PASSWORD")
+    cache_pw = _require_env("REDIS_ADMIN_PASSWORD")
     rate_limit_pw = _require_env("REDIS_RATE_LIMIT_PASSWORD")
 
     def _is_ready() -> bool:
@@ -371,48 +376,39 @@ async def clean_postgres(
 
 @pytest.fixture(autouse=True)
 async def clean_redis(redis_urls: RedisUrls) -> AsyncIterator[None]:
-    """Flushes Redis DBs 0 (auth), 1 (non-auth), and 2 (rate-limit) after each test.
-
-    Args:
-        redis_urls: Live test Redis coordinates and ACL credentials.
-
-    Yields:
-        None: Runs cleanup after each test completes.
-    """
+    """Flushes Redis DBs 0, 1, and 2 after each test using the ``admin`` ACL account."""
     yield
 
-    clients = [
-        aioredis.Redis(
+    for db_index in (0, 1, 2):
+        client = aioredis.Redis(
             host=redis_urls.host,
             port=redis_urls.port,
-            db=0,
-            username="cache_client",
-            password=redis_urls.cache_password,
+            db=db_index,
+            username="admin",
+            password=redis_urls.admin_password,
             **_redis_ssl_kwargs(),
-        ),
-        aioredis.Redis(
-            host=redis_urls.host,
-            port=redis_urls.port,
-            db=1,
-            username="cache_client",
-            password=redis_urls.cache_password,
-            **_redis_ssl_kwargs(),
-        ),
-        aioredis.Redis(
-            host=redis_urls.host,
-            port=redis_urls.port,
-            db=2,
-            username="rate_limiter",
-            password=redis_urls.rate_limit_password,
-            **_redis_ssl_kwargs(),
-        ),
-    ]
-    try:
-        for client in clients:
+        )
+        try:
             await client.flushdb()
-    finally:
-        for client in clients:
+        finally:
             await client.aclose()
+
+
+@pytest.fixture
+async def admin_redis_client(redis_urls: RedisUrls) -> AsyncIterator[aioredis.Redis]:
+    """Provides an ``admin`` mTLS Redis client for cross-DB key inspection in tests."""
+    client = aioredis.Redis(
+        host=redis_urls.host,
+        port=redis_urls.port,
+        db=0,
+        username="admin",
+        password=redis_urls.admin_password,
+        **_redis_ssl_kwargs(),
+    )
+    try:
+        yield client
+    finally:
+        await client.aclose()
 
 
 # ---------------------------------------------------------------------------
@@ -566,14 +562,3 @@ async def auth_headers(
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
-
-
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Automatically marks every test under ``tests/integration/`` as ``integration``.
-
-    Args:
-        items: Collected pytest test items.
-    """
-    integration_marker = pytest.mark.integration
-    for item in items:
-        item.add_marker(integration_marker)

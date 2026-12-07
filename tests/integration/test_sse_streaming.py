@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import orjson
+import pytest
 import redis.asyncio as aioredis
 from sqlalchemy.ext.asyncio import AsyncConnection
 
