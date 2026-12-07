@@ -1,4 +1,4 @@
-"""Module to store shared Docker, PostgreSQL, Redis, and FastAPI fixtures for integration tests."""
+"""Module to store shared PostgreSQL, Redis, and FastAPI fixtures for integration tests."""
 
 import os
 import subprocess
