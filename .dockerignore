@@ -4,14 +4,14 @@
 # .gitattributes
 
 # Secrets, environment files & TLS certificates
-.env
-.env.*
-certs/
-*.crt
-*.key
-*.pem
-*.csr
-*.srl
+# .env
+# .env.*
+# certs/
+# # *.crt
+# *.key
+# *.pem
+# *.csr
+# *.srl
 
 # Python caches & virtual environments
 __pycache__/
