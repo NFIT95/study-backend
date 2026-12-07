@@ -1,4 +1,4 @@
-"""Module to store async queries for database workloads!"""
+"""Module to store asynchronous database query and mutation services for v1 endpoints!"""
 
 import logging
 from collections.abc import AsyncGenerator
@@ -37,7 +37,14 @@ logger = logging.getLogger(__name__)
 
 
 class QueryMetadataInputsChecker:
-    """Class to check for query SQLAlchemy metadata registry related inputs!"""
+    """Validates table and column names against a SQLAlchemy ``MetaData`` registry.
+
+    Attributes:
+        metadata: SQLAlchemy ``MetaData`` registry containing table definitions.
+        table_names: List of table names to validate.
+        select_cols: List of column-name lists corresponding to each entry in
+            ``table_names``.
+    """
 
     def __init__(
         self,
@@ -45,22 +52,24 @@ class QueryMetadataInputsChecker:
         table_names: list[str],
         select_cols: list[list[str]],
     ) -> None:
-        """Check SQLAlchemy metadata registry related inputs!
+        """Initializes the ``QueryMetadataInputsChecker``.
 
         Args:
-            metadata (MetaData): SQLAlchemy global metadata registry.
-            table_names (list[str]): names of the tables to query.
-            select_cols (list[list[str]]): table names and cols to be selected from those tables.
+            metadata: SQLAlchemy global ``MetaData`` registry.
+            table_names: Names of the tables to validate.
+            select_cols: Column-name lists corresponding to each table in
+                ``table_names``.
         """
         self.metadata: MetaData = metadata
         self.table_names: list[str] = table_names
         self.select_cols: list[list[str]] = select_cols
 
     def check_if_tables_are_in_metadata(self) -> None:
-        """Check whether table_names are in the SQLAlchemy metadata registry.
+        """Checks whether all ``table_names`` exist in ``metadata``.
 
         Raises:
-            ResourceNotFoundError: If a table_name is not in the SQLAlchemy metadata registry.
+            ResourceNotFoundError: If any table name is not found in the
+                SQLAlchemy ``MetaData`` registry.
         """
         for table_name in self.table_names:
             if table_name not in self.metadata.tables:
@@ -71,10 +80,12 @@ class QueryMetadataInputsChecker:
                 raise ResourceNotFoundError(error_msg)
 
     def check_if_select_cols_are_in_table(self) -> None:
-        """Check whether select_cols columns are in table_name table!
+        """Checks whether all requested columns exist on their target tables.
 
         Raises:
-            ResourceNotFoundError: If a table_name is not in the SQLAlchemy metadata registry.
+            ResourceNotFoundError: If ``table_names`` and ``select_cols`` have
+                different lengths, or if any column in ``select_cols`` does not
+                exist in its corresponding table.
         """
         if len(self.table_names) != len(self.select_cols):
             error_msg: str = "table_names and select_cols MUST have the same length!"
@@ -96,24 +107,38 @@ class QueryMetadataInputsChecker:
                 raise ResourceNotFoundError(error_msg)
 
     def check_query_metadata_inputs(self) -> None:
-        """Check query metadata inputs!"""
+        """Validates that all requested tables and columns exist in metadata.
+
+        Raises:
+            ResourceNotFoundError: If a requested table or column does not exist
+                in ``metadata``, or if ``table_names`` and ``select_cols``
+                differ in length.
+        """
         self.check_if_tables_are_in_metadata()
         self.check_if_select_cols_are_in_table()
 
 
 class QueryService:
+    """Handles read-through cached queries and mutations for the OLTP data model.
+
+    Attributes:
+        connection: Active asynchronous SQLAlchemy database connection.
+        metadata: SQLAlchemy ``MetaData`` registry containing table definitions.
+        redis_client: Redis client used for query result caching and invalidation.
+    """
+
     def __init__(
         self,
         connection: AsyncConnection,
         metadata: MetaData,
         redis_client: Redis,
     ) -> None:
-        """Query the OLTP data model!
+        """Initializes the ``QueryService``.
 
         Args:
-            connection (AsyncConnection): asynchronous connection to a db.
-            metadata (MetaData): SQLAlchemy global metadata registry.
-            redis_client (Redis): a client for the Redis cache.
+            connection: Asynchronous SQLAlchemy database connection.
+            metadata: SQLAlchemy global ``MetaData`` registry.
+            redis_client: Redis client used for caching query results.
         """
         self.connection: AsyncConnection = connection
         self.metadata: MetaData = metadata
@@ -127,16 +152,25 @@ class QueryService:
         limit: int = 1000,
         cursor: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Get all records from one table.
+        """Fetches records from a single table using a read-through Redis cache.
+
+        Validates the table and column names against metadata, checks Redis for
+        a cached result, and falls back to querying PostgreSQL ordered ascending
+        by ``created_at``.
 
         Args:
-            table_name (str): Table to select from the database.
-            select_cols (list[str]): Columns to select from the table.
-            limit (int): Maximum number of records to return.
-            cursor (datetime | None): Timestamp cursor to filter created_at.
+            table_name: Name of the database table to query.
+            select_cols: Column names to select from the table.
+            limit: Maximum number of records to return. Defaults to 1000.
+            cursor: Optional ``created_at`` timestamp cursor; when provided,
+                only records created strictly after this timestamp are returned.
 
         Returns:
-            list[dict[str, Any]]: Records from the table as plain dictionaries.
+            A list of dictionaries representing the selected table rows.
+
+        Raises:
+            ResourceNotFoundError: If ``table_name`` or any column in
+                ``select_cols`` does not exist in ``metadata``.
         """
         query_metadata_inputs_checker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
@@ -178,15 +212,20 @@ class QueryService:
     async def get_all_records_from_one_table_stream(
         self, table_name: str, select_cols: list[str], cursor: datetime | None = None
     ) -> AsyncGenerator[dict[str, Any]]:
-        """Get all records from one table as a stream of records!
+        """Streams records from a single table ordered ascending by ``created_at``.
 
         Args:
-            table_name (str): table to select from the db.
-            select_cols (list[str]): list of cols to select from the table.
-            cursor (datetime | None): timestamp value to resume the stream from a specific point.
+            table_name: Name of the database table to query.
+            select_cols: Column names to select from the table.
+            cursor: Optional ``created_at`` timestamp cursor used to resume
+                streaming records created strictly after this timestamp.
 
         Yields:
-            (dict[str, Any]): a single record as a dictionary.
+            A dictionary representing a single database row.
+
+        Raises:
+            ResourceNotFoundError: If ``table_name`` or any column in
+                ``select_cols`` does not exist in ``metadata``.
         """
         query_metadata_inputs_checker: QueryMetadataInputsChecker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [select_cols]
@@ -239,8 +278,12 @@ class QueryService:
                 only trades created strictly after this timestamp are returned.
 
         Returns:
-            list[dict[str, Any]]: A list of dictionaries containing the selected columns labeled as
+            A list of dictionaries containing the selected columns labeled as
             ``"<table_name>_<column_name>"``.
+
+        Raises:
+            ResourceNotFoundError: If any requested table or column does not
+                exist in ``metadata``.
         """
         table_specs: list[tuple[str, list[str]]] = [
             ("oltp.trades", trades_to_select_cols),
@@ -326,20 +369,37 @@ class QueryService:
         limit: int = 1000,
         cursor: datetime | None = None,
     ) -> list[dict[str, Any]]:
-        """Get relevant records from deliveries joined to trades, locations, and shipments.
+        """Fetches delivery records enriched with trade, location, and shipment details.
+
+        Validates requested table and column names against metadata, checks
+        Redis for a cached result, and falls back to querying PostgreSQL by
+        joining ``oltp.deliveries`` with ``oltp.trades``, ``oltp.locations``,
+        and ``oltp.shipments`` ordered ascending by ``created_at``.
 
         Args:
-            deliveries_to_select_cols (list[str]): Columns to select from the deliveries table.
-            trades_to_select_cols (list[str]): Columns to select from the trades table.
-            locations_to_select_cols (list[str]): Columns to select from the locations table.
-            shipments_to_select_cols (list[str]): Columns to select from the shipments table.
-            status_filter_values (list[str] | None): Delivery status values to filter by.
-            delivery_date_filter_values (list[str] | None): Delivery dates to filter by.
-            limit (int): Maximum number of records to return.
-            cursor (datetime | None): Timestamp cursor to filter deliveries.created_at.
+            deliveries_to_select_cols: Column names to select from
+                ``oltp.deliveries``.
+            trades_to_select_cols: Column names to select from ``oltp.trades``.
+            locations_to_select_cols: Column names to select from
+                ``oltp.locations``.
+            shipments_to_select_cols: Column names to select from
+                ``oltp.shipments``.
+            status_filter_values: Optional list of delivery status values used
+                to filter ``oltp.deliveries.status``.
+            delivery_date_filter_values: Optional list of delivery dates used to
+                filter ``oltp.deliveries.delivery_date``.
+            limit: Maximum number of records to return. Defaults to 1000.
+            cursor: Optional ``created_at`` timestamp cursor; when provided,
+                only deliveries created strictly after this timestamp are
+                returned.
 
         Returns:
-            list[dict[str, Any]]: Enriched delivery records as plain dictionaries.
+            A list of dictionaries containing the selected columns labeled as
+            ``"<table_name>_<column_name>"``.
+
+        Raises:
+            ResourceNotFoundError: If any requested table or column does not
+                exist in ``metadata``.
         """
         table_specs: list[tuple[str, list[str]]] = [
             ("oltp.deliveries", deliveries_to_select_cols),
@@ -427,14 +487,22 @@ class QueryService:
         table_name: str,
         records: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Insert one or more records into a single table and return the created rows.
+        """Inserts one or more records into a table and invalidates its cache.
 
         Args:
             table_name: Target database table name.
-            records: Records to insert.
+            records: List of column-value mappings representing rows to insert.
 
         Returns:
-            list[dict[str, Any]]: Inserted records as plain dictionaries.
+            A list of dictionaries representing the newly inserted rows.
+
+        Raises:
+            ResourceNotFoundError: If ``table_name`` or any input column does
+                not exist in ``metadata``.
+            RecordConflictError: If the insert violates a database integrity
+                constraint.
+            InvalidRecordDataError: If any column value has an invalid data type
+                or format.
         """
         input_cols: list[str] = list(records[0].keys())
         query_metadata_inputs_checker = QueryMetadataInputsChecker(
@@ -469,7 +537,10 @@ class QueryService:
         record_id: int,
         record: dict[str, Any],
     ) -> dict[str, Any]:
-        """Update a single record by ID and return the updated row.
+        """Updates a single record by ID and invalidates the table cache.
+
+        Automatically sets ``updated_at`` to the database server timestamp if the
+        target table defines an ``updated_at`` column.
 
         Args:
             table_name: Target database table name.
@@ -477,7 +548,17 @@ class QueryService:
             record: Column-value pairs to update.
 
         Returns:
-            dict[str, Any]: The updated record as a plain dictionary.
+            A dictionary representing the updated row.
+
+        Raises:
+            ResourceNotFoundError: If ``table_name`` or any column in
+                ``record`` does not exist in ``metadata``.
+            RecordConflictError: If the update violates a database integrity
+                constraint.
+            InvalidRecordDataError: If any column value has an invalid data type
+                or format.
+            RecordNotFoundError: If no row with ``record_id`` exists in
+                ``table_name``.
         """
         input_cols: list[str] = list(record.keys())
         query_metadata_inputs_checker = QueryMetadataInputsChecker(
@@ -522,14 +603,24 @@ class QueryService:
         table_name: str,
         record_id: int,
     ) -> dict[str, Any]:
-        """Delete a single record by ID and return the deleted row.
+        """Deletes a single record by ID and invalidates the table cache.
 
         Args:
             table_name: Target database table name.
             record_id: Primary key ID of the record to delete.
 
         Returns:
-            dict[str, Any]: The deleted record as a plain dictionary.
+            A dictionary representing the deleted row.
+
+        Raises:
+            ResourceNotFoundError: If ``table_name`` or its ``id`` column does
+                not exist in ``metadata``.
+            RecordConflictError: If the deletion violates a database integrity
+                constraint (for example, a foreign-key reference).
+            InvalidRecordDataError: If ``record_id`` has an invalid format for
+                ``table_name``.
+            RecordNotFoundError: If no row with ``record_id`` exists in
+                ``table_name``.
         """
         query_metadata_inputs_checker = QueryMetadataInputsChecker(
             self.metadata, [table_name], [["id"]]

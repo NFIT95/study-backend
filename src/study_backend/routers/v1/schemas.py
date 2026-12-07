@@ -1,4 +1,4 @@
-"""Module to store Pydantic models for API endpoints!"""
+"""Module to store Pydantic request and query schemas for v1 API endpoints!"""
 
 from datetime import datetime
 from typing import Annotated, Any, TypeAlias
@@ -18,6 +18,13 @@ ValidColumnName: TypeAlias = Annotated[  # noqa: UP040
 
 
 class CursorPaginationParams(BaseModel):
+    """Query parameters for cursor-based pagination.
+
+    Attributes:
+        limit: Maximum number of records to return per page (1 to 1000).
+        cursor: Optional ISO 8601 timestamp cursor for fetching subsequent pages.
+    """
+
     limit: int = Field(default=100, ge=1, le=1000)
     cursor: datetime | None = Field(
         default=None,
@@ -26,7 +33,11 @@ class CursorPaginationParams(BaseModel):
 
 
 class InputSelectCols(BaseModel):
-    """Payload for get_all_records_from_one_table"""
+    """Query parameters for selecting columns from a single table.
+
+    Attributes:
+        select_cols: Non-empty list of validated column names to select.
+    """
 
     select_cols: list[ValidColumnName] = Field(
         ..., min_length=1, max_length=63, description="List of columns to select from the table."
@@ -35,6 +46,17 @@ class InputSelectCols(BaseModel):
     @field_validator("select_cols")
     @classmethod
     def prevent_duplicates(cls, values: list[str]) -> list[str]:
+        """Ensures no duplicate column names are requested.
+
+        Args:
+            values: List of column names to validate.
+
+        Returns:
+            The validated list of column names.
+
+        Raises:
+            ValueError: If ``values`` contains duplicate column names.
+        """
         if len(values) != len(set(values)):
             error_msg: str = "Duplicate column names are not allowed in the request."
             raise ValueError(error_msg)
@@ -42,7 +64,18 @@ class InputSelectCols(BaseModel):
 
 
 class InputTradeEnriched(BaseModel):
-    """Query parameters for get_trades_enriched."""
+    """Query parameters for fetching enriched trade records.
+
+    Attributes:
+        trades_to_select_cols: Columns to select from ``oltp.trades`` (must
+            include ``created_at``).
+        products_to_select_cols: Columns to select from ``oltp.products``.
+        counterparty_to_select_cols: Columns to select from
+            ``oltp.counterparties``.
+        direction_filter_values: Optional list of trade directions to filter by.
+        counterparty_id_filter_values: Optional list of counterparty IDs to
+            filter by.
+    """
 
     trades_to_select_cols: list[str] = Field(
         ...,
@@ -83,6 +116,18 @@ class InputTradeEnriched(BaseModel):
     def prevent_duplicates(
         cls, values: list[str] | list[int] | None, info: ValidationInfo
     ) -> list[str] | list[int] | None:
+        """Ensures list fields contain no duplicate values.
+
+        Args:
+            values: Optional list of column names or filter values to validate.
+            info: Pydantic validation context containing the field name.
+
+        Returns:
+            The validated list, or ``None`` if not provided.
+
+        Raises:
+            ValueError: If ``values`` contains duplicate entries.
+        """
         if values is not None and len(values) != len(set(values)):
             error_msg: str = f"Duplicate values are not allowed for '{info.field_name}'."
             raise ValueError(error_msg)
@@ -90,7 +135,17 @@ class InputTradeEnriched(BaseModel):
 
 
 class InputDeliveryEnriched(BaseModel):
-    """Query parameters for fetching enriched delivery records."""
+    """Query parameters for fetching enriched delivery records.
+
+    Attributes:
+        deliveries_to_select_cols: Columns to select from ``oltp.deliveries``.
+        trades_to_select_cols: Columns to select from ``oltp.trades``.
+        locations_to_select_cols: Columns to select from ``oltp.locations``.
+        shipments_to_select_cols: Columns to select from ``oltp.shipments``.
+        status_filter_values: Optional list of delivery statuses to filter by.
+        delivery_date_filter_values: Optional list of delivery dates to filter
+            by.
+    """
 
     deliveries_to_select_cols: list[str] = Field(
         ...,
@@ -132,7 +187,18 @@ class InputDeliveryEnriched(BaseModel):
     )
     @classmethod
     def validate_select_cols(cls, cols: list[str]) -> list[str]:
-        """Ensure selected column names are non-empty and contain no duplicates."""
+        """Strips whitespace and ensures selected column names are valid and unique.
+
+        Args:
+            cols: List of column names to validate.
+
+        Returns:
+            The stripped list of column names.
+
+        Raises:
+            ValueError: If any column name is empty/whitespace or if duplicate
+                column names are present.
+        """
         cleaned: list[str] = [col.strip() for col in cols]
         if any(not col for col in cleaned):
             error_msg: str = "Column names cannot be empty or whitespace."
@@ -145,7 +211,18 @@ class InputDeliveryEnriched(BaseModel):
     @field_validator("status_filter_values", "delivery_date_filter_values")
     @classmethod
     def validate_filter_values(cls, values: list[str] | None) -> list[str] | None:
-        """Ensure optional filter lists are non-empty and contain no duplicates."""
+        """Strips whitespace and ensures optional filter values are valid and unique.
+
+        Args:
+            values: Optional list of filter values to validate.
+
+        Returns:
+            The stripped list of filter values, or ``None`` if not provided.
+
+        Raises:
+            ValueError: If any filter value is empty/whitespace or if duplicate
+                values are present.
+        """
         if values is None:
             return None
         cleaned: list[str] = [value.strip() for value in values]
@@ -159,7 +236,11 @@ class InputDeliveryEnriched(BaseModel):
 
 
 class InputInsertRecords(BaseModel):
-    """Request body for inserting one or more records into a table."""
+    """Request body for inserting one or more records into a table.
+
+    Attributes:
+        records: Non-empty list of column-value mappings sharing identical keys.
+    """
 
     records: list[dict[str, Any]] = Field(
         min_length=1,
@@ -171,7 +252,18 @@ class InputInsertRecords(BaseModel):
     @field_validator("records")
     @classmethod
     def validate_records(cls, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Ensure records are non-empty, exclude protected columns, and share identical keys."""
+        """Validates that batch insert records are non-empty, allowed, and uniform.
+
+        Args:
+            records: List of column-value mappings to insert.
+
+        Returns:
+            The validated list of record mappings.
+
+        Raises:
+            ValueError: If any record is empty, includes server-managed protected
+                columns, or has keys differing from the first record.
+        """
         if any(not record for record in records):
             error_msg: str = "Each record must contain at least one column."
             raise ValueError(error_msg)
@@ -191,7 +283,11 @@ class InputInsertRecords(BaseModel):
 
 
 class InputUpdateRecord(BaseModel):
-    """Request body for updating a single record in a table."""
+    """Request body for updating a single record in a table.
+
+    Attributes:
+        record: Column-value mapping of fields to update.
+    """
 
     record: dict[str, Any] = Field(
         description="Column-value pairs to update on the target record.",
@@ -201,7 +297,18 @@ class InputUpdateRecord(BaseModel):
     @field_validator("record")
     @classmethod
     def validate_record(cls, record: dict[str, Any]) -> dict[str, Any]:
-        """Ensure the update payload is non-empty and excludes protected columns."""
+        """Validates that the update payload is non-empty and excludes protected columns.
+
+        Args:
+            record: Column-value mapping of fields to update.
+
+        Returns:
+            The validated update mapping.
+
+        Raises:
+            ValueError: If ``record`` is empty or includes server-managed
+                protected columns.
+        """
         if not record:
             error_msg: str = "Update payload must contain at least one column."
             raise ValueError(error_msg)

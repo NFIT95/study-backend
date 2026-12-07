@@ -1,4 +1,4 @@
-"""Module to store custom and reusable exception handlers for API server!"""
+"""Module to store reusable FastAPI exception handlers with correlation ID logging."""
 
 import logging
 from collections.abc import Callable, Coroutine
@@ -13,7 +13,15 @@ logger = logging.getLogger(__name__)
 
 
 def _get_correlation_id(request: Request) -> str | None:
-    """Return the active correlation ID from context or request headers."""
+    """Returns the active correlation ID from context or request headers.
+
+    Args:
+        request: Incoming FastAPI request object.
+
+    Returns:
+        The correlation ID string from ``request_id_context`` or the
+        ``X-Correlation-ID`` header, or ``None`` if neither is set.
+    """
     return request_id_context.get(None) or request.headers.get("X-Correlation-ID")
 
 
@@ -23,7 +31,22 @@ def make_exception_handler(
     detail: str | None = None,
     log_traceback: bool = False,
 ) -> Callable[[Request, Exception], Coroutine[Any, Any, JSONResponse]]:
-    """Build a FastAPI exception handler that logs with correlation context and returns JSON."""
+    """Builds a FastAPI exception handler that logs with correlation context.
+
+    Args:
+        status_code: HTTP status code to return in the JSON response.
+        log_prefix: Prefix string included in the log message.
+        detail: Optional static error detail message. Defaults to ``str(exc)``
+            when ``None``.
+        log_traceback: Whether to log the full exception traceback via
+            ``logger.exception`` instead of ``logger.warning``. Defaults to
+            ``False``.
+
+    Returns:
+        An asynchronous FastAPI exception handler coroutine function that logs
+        the error and returns a ``JSONResponse`` containing ``detail`` and
+        ``correlation_id``.
+    """
 
     async def _handler(request: Request, exc: Exception) -> JSONResponse:
         correlation_id = _get_correlation_id(request)

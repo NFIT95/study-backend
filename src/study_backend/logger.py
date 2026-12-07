@@ -27,7 +27,19 @@ class CorrelationIdFilter(logging.Filter):  # pylint: disable=too-few-public-met
 
 
 def setup_logging() -> None:
-    """Configure global logging!"""
+    """Configures structured JSON logging with correlation ID enrichment.
+
+    Applies a ``logging.config.dictConfig`` configuration (preserving existing
+    loggers) that formats logs as JSON via
+    ``pythonjsonlogger.jsonlogger.JsonFormatter`` with ``asctime``,
+    ``correlation_id``, ``name``, ``levelname``, and ``message`` fields.
+
+    A ``console`` ``StreamHandler`` is attached with ``CorrelationIdFilter`` so
+    every emitted record includes the active ``request_id_context`` value. The
+    ``study_backend`` logger is set to ``INFO`` (without propagation), while
+    ``uvicorn.access``, ``sqlalchemy.engine``, and the ``root`` logger are set
+    to ``WARNING``.
+    """
     logging_config: dict[str, Any] = {
         "version": 1,
         "disable_existing_loggers": False,
