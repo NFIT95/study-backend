@@ -134,3 +134,14 @@ def collect_stream_chunks() -> Callable[[StreamingResponse], Awaitable[list[byte
         return chunks
 
     return _collect
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Automatically marks every test under ``tests/integration/`` as ``integration``.
+
+    Args:
+        items: Collected pytest test items.
+    """
+    integration_marker = pytest.mark.integration
+    for item in items:
+        item.add_marker(integration_marker)

@@ -46,7 +46,12 @@ pre-commit = "4.6.0"
 pythonpath = ["src"]
 addopts = "--import-mode=importlib -v --cov=src/study_backend --cov-report=term-missing --cov-report=html --cov-fail-under=70"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = [
+    "unit: fast, offline tests with mocked dependencies",
+    "integration: tests requiring live Docker Compose PostgreSQL and mTLS Redis",
+]
 
 [tool.poetry]
 package-mode = false

@@ -14,10 +14,12 @@ import redis
 import redis.asyncio as aioredis
 from alembic.config import Config as AlembicConfig
 from dotenv import load_dotenv
-from sqlalchemy import text
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from alembic import command as alembic_command
+from study_backend.main import app
+from tests.integration.seed import seed_user
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CERTS_DIR = PROJECT_ROOT / "certs"
@@ -507,17 +509,12 @@ async def async_client(
 ) -> AsyncIterator[httpx.AsyncClient]:
     """Provides an ``httpx.AsyncClient`` driving the FastAPI app with full lifespan.
 
-    Imports ``app`` lazily after ``integration_app_env`` sets the test URLs so
-    module-level settings/engines bind to the ephemeral test containers.
-
     Args:
         integration_app_env: Ensures test env vars and migrations are ready.
 
     Yields:
         httpx.AsyncClient: Async HTTP client mounted against the live ASGI app.
     """
-    from study_backend.main import app  # pylint: disable=import-outside-toplevel
-
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
@@ -525,3 +522,58 @@ async def async_client(
             base_url="http://testserver",
         ) as client:
             yield client
+
+
+@pytest.fixture
+async def reflected_oltp_metadata(db_connection: AsyncConnection) -> MetaData:
+    """Reflects the live migrated ``oltp`` schema into an isolated ``MetaData`` registry.
+
+    Args:
+        db_connection: Active connection to the migrated test database.
+
+    Returns:
+        MetaData: ``MetaData`` populated with all tables in schema ``oltp``.
+    """
+    md = MetaData()
+    await db_connection.run_sync(md.reflect, schema="oltp")
+    return md
+
+
+@pytest.fixture
+async def auth_headers(
+    async_client: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+) -> dict[str, str]:
+    """Seeds an active user, logs in, and returns a Bearer ``Authorization`` header dict.
+
+    Args:
+        async_client: Live ASGI HTTP client.
+        db_connection: Active connection to the test PostgreSQL database.
+
+    Returns:
+        dict[str, str]: Header dictionary containing a valid Bearer token.
+    """
+    await seed_user(
+        db_connection,
+        username="integration_tester",
+        password="StrongPassword123!",
+        is_active=True,
+    )
+    login_resp = await async_client.post(
+        "/v1/auth/login",
+        data={"username": "integration_tester", "password": "StrongPassword123!"},
+    )
+    assert login_resp.status_code == 200
+    token = login_resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Automatically marks every test under ``tests/integration/`` as ``integration``.
+
+    Args:
+        items: Collected pytest test items.
+    """
+    integration_marker = pytest.mark.integration
+    for item in items:
+        item.add_marker(integration_marker)

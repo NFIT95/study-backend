@@ -37,21 +37,6 @@ async def unreachable_redis_client() -> AsyncIterator[aioredis.Redis]:
         await client.aclose()
 
 
-@pytest.fixture
-async def reflected_oltp_metadata(db_connection: AsyncConnection) -> MetaData:
-    """Reflects the live migrated ``oltp`` schema into an isolated ``MetaData`` registry.
-
-    Args:
-        db_connection: Active connection to the migrated test database.
-
-    Returns:
-        MetaData: ``MetaData`` populated with all tables in schema ``oltp``.
-    """
-    metadata = MetaData()
-    await db_connection.run_sync(metadata.reflect, schema="oltp")
-    return metadata
-
-
 # ---------------------------------------------------------------------------
 # Lifespan & Health Checks
 # ---------------------------------------------------------------------------
@@ -160,6 +145,7 @@ async def test_auth_query_service_falls_back_to_postgres_when_redis_is_unreachab
 async def test_http_read_endpoint_serves_from_postgres_when_non_auth_redis_fails(
     async_client: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    auth_headers: dict[str, str],
     unreachable_redis_client: aioredis.Redis,
 ) -> None:
     """Verifies an authenticated GET request returns 200 from PostgreSQL when non-auth Redis is down.
@@ -167,22 +153,10 @@ async def test_http_read_endpoint_serves_from_postgres_when_non_auth_redis_fails
     Args:
         async_client: Live ASGI HTTP client.
         db_connection: Active connection to the test PostgreSQL database.
+        auth_headers: Authenticated Bearer token headers.
         unreachable_redis_client: Redis client pointed at an unreachable port.
     """
-    await seed_user(
-        db_connection,
-        username="fallback_reader",
-        password="ValidPassword123!",
-        is_active=True,
-    )
     seeded_product = await seed_product(db_connection, name="Carbon", category="Emissions")
-
-    login_resp = await async_client.post(
-        "/v1/auth/login",
-        data={"username": "fallback_reader", "password": "ValidPassword123!"},
-    )
-    assert login_resp.status_code == 200
-    token = login_resp.json()["access_token"]
 
     async def _broken_non_auth_redis() -> aioredis.Redis:
         return unreachable_redis_client
@@ -192,7 +166,7 @@ async def test_http_read_endpoint_serves_from_postgres_when_non_auth_redis_fails
         response = await async_client.get(
             "/v1/get_records/oltp.products",
             params={"select_cols": ["id", "name", "created_at"], "limit": 10},
-            headers={"Authorization": f"Bearer {token}"},
+            headers=auth_headers,
         )
     finally:
         app.dependency_overrides.pop(get_non_auth_redis_cache_client, None)
