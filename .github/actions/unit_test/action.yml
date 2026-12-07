@@ -1,17 +1,19 @@
 name: "unit-test"
-description: "checks for unit tests code coverage"
+description: "Runs offline unit tests and enforces unit code coverage threshold"
 
 runs:
   using: "composite"
   steps:
-    - name: Run tests with pytest and check coverage
-      run: poetry run pytest
+    - name: Run unit tests with pytest and check coverage
+      env:
+        COVERAGE_FILE: .coverage.unit
+      run: poetry run pytest tests/unit --cov-report=html:htmlcov/unit --cov-fail-under=70
       shell: bash
 
-    - name: Upload coverage HTML report
+    - name: Upload unit test coverage HTML report
       uses: actions/upload-artifact@v7
       if: always()
       with:
         name: unit-test-coverage-html-report
-        path: htmlcov
+        path: htmlcov/unit
         retention-days: 5

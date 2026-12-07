@@ -1,0 +1,31 @@
+name: "integration-test"
+description: "Runs integration tests against Docker Compose PostgreSQL and mTLS Redis"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Ensure readable key permissions for non-root Redis container
+      run: chmod 644 certs/redis.key
+      shell: bash
+
+    - name: Run integration tests with pytest-docker
+      env:
+        COVERAGE_FILE: .coverage.integration
+      run: poetry run pytest tests/integration -n 2 --cov-report=html:htmlcov/integration
+      shell: bash
+
+    - name: Tear down any orphaned Compose projects on failure or cancellation
+      if: always()
+      shell: bash
+      run: |
+        for project in study_backend_integration_master study_backend_integration_gw0 study_backend_integration_gw1; do
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p "$project" down -v --remove-orphans || true
+        done
+
+    - name: Upload integration test coverage HTML report
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: integration-test-coverage-html-report
+        path: htmlcov/integration
+        retention-days: 5
