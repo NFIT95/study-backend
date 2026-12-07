@@ -1,19 +1,19 @@
 services:
   migrate:
-      build:
-        context: .
-        dockerfile: Dockerfile
-      container_name: study_backend_migrate
-      environment:
-        - PYTHONPATH=/app/src
-        - MIGRATION_DATABASE_URL=postgresql+psycopg://oltp_migrator:${POSTGRES_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
-      volumes:
-        - ./alembic:/app/alembic
-        - ./certs/ca.crt:/tmp/certs/ca.crt:ro
-      command: ["alembic", "upgrade", "head"]
-      depends_on:
-        db:
-          condition: service_healthy
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: study_backend_migrate
+    environment:
+      - PYTHONPATH=/app/src
+      - MIGRATION_DATABASE_URL=postgresql+psycopg://oltp_migrator:${POSTGRES_MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - ./alembic:/app/alembic
+      - ./certs/ca.crt:/tmp/certs/ca.crt:ro
+    command: [ "alembic", "upgrade", "head" ]
+    depends_on:
+      db:
+        condition: service_healthy
 
   backend:
     build:
@@ -85,9 +85,9 @@ services:
     configs:
       - source: pg_init_roles
         target: /docker-entrypoint-initdb.d/init_roles_postgres_db.sh
-        mode: 0555
+        mode: 555
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -110,17 +110,7 @@ services:
       - ./certs/client.crt:/etc/redis/certs/client.crt:ro
       - ./certs/client.key:/etc/redis/certs/client.key:ro
     healthcheck:
-      test:
-        [
-          "CMD",
-          "redis-cli",
-          "--tls",
-          "--cacert", "/etc/redis/certs/ca.crt",
-          "--cert", "/etc/redis/certs/client.crt",
-          "--key", "/etc/redis/certs/client.key",
-          "--user", "healthcheck",
-          "ping",
-        ]
+      test: [ "CMD", "redis-cli", "--tls", "--cacert", "/etc/redis/certs/ca.crt", "--cert", "/etc/redis/certs/client.crt", "--key", "/etc/redis/certs/client.key", "--user", "healthcheck", "ping" ]
       interval: 5s
       timeout: 5s
       retries: 5
