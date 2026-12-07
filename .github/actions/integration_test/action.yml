@@ -1,0 +1,9 @@
+name: "integration-test"
+description: "Runs integration tests sequentially against ephemeral Docker PostgreSQL and Redis services"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run integration tests with pytest
+      run: poetry run pytest tests/integration -m integration -n 0 --no-cov
+      shell: bash

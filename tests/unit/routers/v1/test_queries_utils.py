@@ -12,11 +12,14 @@ import pytest
 from redis.exceptions import RedisError
 
 from study_backend.routers.v1.queries_utils import (
+    ENRICHED_DELIVERIES_CACHE_TABLE,
+    ENRICHED_TRADES_CACHE_TABLE,
     check_for_redis_cache_hit,
     generate_cache_key,
     get_paginated_response_data,
     get_records_from_result,
     get_select_cols_and_filters,
+    invalidate_table_cache,
     set_orjson_dtype_default,
     write_to_redis_cache,
 )
@@ -173,4 +176,67 @@ def test_get_paginated_response_data_supports_custom_non_datetime_cursor_column(
         {"seq_id": 103},
     ]
 
-    payload = get_paginated_response_data
+    payload = get_paginated_response_data(records=records, limit=2, cursor_column_name="seq_id")
+
+    assert payload == {
+        "data": [{"seq_id": 101}, {"seq_id": 102}],
+        "metadata": {"limit": 2, "next_cursor": 102},
+    }
+
+
+async def test_invalidate_table_cache_scans_and_unlinks_table_and_enriched_keys(
+    mock_redis_client: MagicMock,
+) -> None:
+    """Verifies mutating a joined table invalidates both direct and enriched caches."""
+    key_direct_1 = b"non_auth:study_backend:v1:records:oltp.products:aaa"
+    key_direct_2 = b"non_auth:study_backend:v1:records:oltp.products:bbb"
+    key_enriched = f"non_auth:study_backend:v1:records:{ENRICHED_TRADES_CACHE_TABLE}:ccc".encode()
+    mock_redis_client.scan.side_effect = [
+        (42, [key_direct_1]),
+        (0, [key_direct_2]),
+        (0, [key_enriched]),
+    ]
+
+    await invalidate_table_cache("oltp.products", mock_redis_client)
+
+    assert mock_redis_client.scan.await_count == 3
+    scan_patterns = [call.kwargs["match"] for call in mock_redis_client.scan.await_args_list]
+    assert scan_patterns == [
+        "non_auth:study_backend:v1:records:oltp.products:*",
+        "non_auth:study_backend:v1:records:oltp.products:*",
+        f"non_auth:study_backend:v1:records:{ENRICHED_TRADES_CACHE_TABLE}:*",
+    ]
+    assert mock_redis_client.unlink.await_count == 3
+    mock_redis_client.unlink.assert_any_await(key_direct_1)
+    mock_redis_client.unlink.assert_any_await(key_direct_2)
+    mock_redis_client.unlink.assert_any_await(key_enriched)
+
+
+async def test_invalidate_table_cache_trades_invalidates_both_enriched_views(
+    mock_redis_client: MagicMock,
+) -> None:
+    """Verifies mutating ``oltp.trades`` scans direct, enriched trades, and enriched deliveries."""
+    mock_redis_client.scan.return_value = (0, [])
+
+    await invalidate_table_cache("oltp.trades", mock_redis_client)
+
+    scan_patterns = [call.kwargs["match"] for call in mock_redis_client.scan.await_args_list]
+    assert scan_patterns == [
+        "non_auth:study_backend:v1:records:oltp.trades:*",
+        f"non_auth:study_backend:v1:records:{ENRICHED_TRADES_CACHE_TABLE}:*",
+        f"non_auth:study_backend:v1:records:{ENRICHED_DELIVERIES_CACHE_TABLE}:*",
+    ]
+    mock_redis_client.unlink.assert_not_awaited()
+
+
+async def test_invalidate_table_cache_swallows_redis_error(
+    mock_redis_client: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Verifies Redis errors during invalidation are logged and do not raise."""
+    mock_redis_client.scan.side_effect = RedisError("connection lost")
+
+    with caplog.at_level(logging.WARNING, logger="study_backend.routers.v1.queries_utils"):
+        await invalidate_table_cache("oltp.units_of_measure", mock_redis_client)
+
+    assert any("Redis cache invalidation failed" in msg for msg in caplog.messages)

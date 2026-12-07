@@ -19,11 +19,16 @@ from study_backend.exceptions import (
     ResourceNotFoundError,
 )
 from study_backend.policies import db_retry_policy
+from study_backend.routers.v1.configs import (
+    ENRICHED_DELIVERIES_CACHE_TABLE,
+    ENRICHED_TRADES_CACHE_TABLE,
+)
 from study_backend.routers.v1.queries_utils import (
     check_for_redis_cache_hit,
     generate_cache_key,
     get_records_from_result,
     get_select_cols_and_filters,
+    invalidate_table_cache,
     set_orjson_dtype_default,
     write_to_redis_cache,
 )
@@ -258,7 +263,7 @@ class QueryService:
             select_cols_and_filters,
             limit,
             cursor,
-            "oltp.trades_oltp.products_oltp.counterparties",
+            ENRICHED_TRADES_CACHE_TABLE,
         )
 
         cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client)
@@ -358,7 +363,7 @@ class QueryService:
             select_cols_and_filters,
             limit,
             cursor,
-            "oltp.deliveries_oltp.trades_oltp.locations_oltp.shipments",
+            ENRICHED_DELIVERIES_CACHE_TABLE,
         )
 
         cached_records = await check_for_redis_cache_hit(cache_key, self.redis_client)
@@ -453,6 +458,7 @@ class QueryService:
             raise InvalidRecordDataError(error_msg) from err
 
         inserted_records: list[dict[str, Any]] = get_records_from_result(result)
+        await invalidate_table_cache(table_name, self.redis_client)
         logger.info("INSERT: added %d record(s) into %s", len(inserted_records), table_name)
 
         return inserted_records
@@ -506,6 +512,7 @@ class QueryService:
             raise RecordNotFoundError(error_msg)
 
         updated_record: dict[str, Any] = updated_records[0]
+        await invalidate_table_cache(table_name, self.redis_client)
         logger.info("UPDATE: updated id=%s in %s", record_id, table_name)
 
         return updated_record
@@ -550,6 +557,7 @@ class QueryService:
             raise RecordNotFoundError(error_msg)
 
         deleted_record: dict[str, Any] = deleted_records[0]
+        await invalidate_table_cache(table_name, self.redis_client)
         logger.info("DELETE: deleted id=%s from %s", record_id, table_name)
 
         return deleted_record

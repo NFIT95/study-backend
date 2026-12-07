@@ -7,7 +7,7 @@ runs:
     - name: Run unit tests with pytest and check coverage
       env:
         COVERAGE_FILE: .coverage.unit
-      run: poetry run pytest tests/unit --cov-report=html:htmlcov/unit --cov-fail-under=70
+      run: poetry run pytest tests/unit -m "not integration" --cov-report=html:htmlcov/unit --cov-fail-under=70
       shell: bash
 
     - name: Upload unit test coverage HTML report

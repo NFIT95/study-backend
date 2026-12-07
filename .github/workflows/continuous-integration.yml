@@ -47,3 +47,18 @@ jobs:
 
       - name: Unit Test
         uses: ./.github/actions/unit_test
+
+  integration-tests:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo with submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup Runner
+        uses: ./.github/actions/setup
+
+      - name: Integration Test
+        uses: ./.github/actions/integration_test

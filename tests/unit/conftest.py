@@ -60,6 +60,8 @@ def make_mock_redis_client() -> Callable[[], MagicMock]:
         client.set = AsyncMock(return_value=True)
         client.setex = AsyncMock(return_value=True)
         client.delete = AsyncMock(return_value=1)
+        client.scan = AsyncMock(return_value=(0, []))
+        client.unlink = AsyncMock(return_value=0)
         client.aclose = AsyncMock(return_value=None)
         return client
 

@@ -1145,3 +1145,40 @@ async def test_delete_record_from_table_rolls_back_and_raises_invalid_data_error
 
     mock_async_connection.rollback.assert_awaited_once()
     mock_async_connection.commit.assert_not_awaited()
+
+
+async def test_write_operations_invalidate_cache_after_commit(
+    query_service: QueryService,
+    mock_async_connection: MagicMock,
+    mock_redis_client: MagicMock,
+    make_mock_db_result: Callable[..., MagicMock],
+) -> None:
+    """Verifies insert, update, and delete invalidate cached keys for the mutated table."""
+    cached_key = b"non_auth:study_backend:v1:records:oltp.products:abc"
+    mock_redis_client.scan.side_effect = [
+        (0, [cached_key]),
+        (0, []),
+        (0, [cached_key]),
+        (0, []),
+        (0, [cached_key]),
+        (0, []),
+    ]
+    mock_async_connection.execute.return_value = make_mock_db_result(
+        all_rows=[{"id": 10, "name": "Gas"}]
+    )
+
+    await query_service.insert_records_into_table(
+        table_name="oltp.products",
+        records=[{"name": "Gas", "category": "Energy"}],
+    )
+    await query_service.update_record_in_table(
+        table_name="oltp.products",
+        record_id=10,
+        record={"name": "Natural Gas"},
+    )
+    await query_service.delete_record_from_table(
+        table_name="oltp.products",
+        record_id=10,
+    )
+
+    assert mock_redis_client.unlink.await_count == 3

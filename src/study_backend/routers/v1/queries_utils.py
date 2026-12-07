@@ -12,6 +12,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import Result
 
+from study_backend.routers.v1.configs import ENRICHED_CACHE_DEPENDENCIES
+
 logger = logging.getLogger(__name__)
 
 
@@ -204,3 +206,33 @@ async def write_to_redis_cache(
             len(payload),
             max_size_bytes,
         )
+
+
+async def invalidate_table_cache(table_name: str, redis_client: Redis) -> None:
+    """Invalidate cached read entries for a mutated table and dependent enriched views.
+
+    Scans the non-auth Redis database for keys matching ``table_name`` as well as
+    any enriched join caches that depend on ``table_name``, and unlinks them.
+    Redis errors are logged and ignored so committed database writes are never
+    disrupted by cache unavailability.
+
+    Args:
+        table_name: Fully qualified name of the mutated table (e.g., ``"oltp.products"``).
+        redis_client: Active asynchronous Redis client connected to the non-auth cache DB.
+    """
+    cache_targets: tuple[str, ...] = (
+        table_name,
+        *ENRICHED_CACHE_DEPENDENCIES.get(table_name, ()),
+    )
+    try:
+        for target in cache_targets:
+            pattern = f"non_auth:study_backend:v1:records:{target}:*"
+            cursor: int = 0
+            while True:
+                cursor, keys = await redis_client.scan(cursor=cursor, match=pattern, count=100)
+                if keys:
+                    await redis_client.unlink(*keys)
+                if cursor == 0:
+                    break
+    except RedisError as e:
+        logger.warning("Redis cache invalidation failed for %s, ignoring: %s", table_name, e)

@@ -39,7 +39,7 @@ ADMIN_HASH="$(hash_password "$REDIS_ADMIN_PASSWORD")"
 cat > "$ACL_FILE" <<EOF
 user default off
 user healthcheck on #${HEALTHCHECK_HASH} resetkeys resetchannels -@all +ping
-user cache_client on #${CACHE_HASH} resetkeys ~auth:study_backend:* ~non_auth:study_backend:* resetchannels -@all +get +set +setex +psetex +del +unlink +expire +pexpire +ttl +pttl +exists +select +ping
+user cache_client on #${CACHE_HASH} resetkeys ~auth:study_backend:* ~non_auth:study_backend:* resetchannels -@all +get +set +setex +psetex +del +unlink +expire +pexpire +ttl +pttl +exists +select +ping +scan
 user rate_limiter on #${RATE_LIMIT_HASH} resetkeys ~LIMITS:LIMITER/study_backend:ratelimiter/* ~LIMITER/study_backend:ratelimiter/* ~study_backend:ratelimiter:* resetchannels -@all +get +set +incr +incrby +decr +del +expire +pexpire +ttl +pttl +exists +zadd +zcard +zrange +zremrangebyscore +eval +evalsha +script|load +script|exists +select +ping
 # local account not for api server
 user admin on #${ADMIN_HASH} ~* &* +@all
