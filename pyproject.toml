@@ -26,7 +26,8 @@ dependencies = [
     "alembic==1.20.1",
     "python-json-logger==4.2.0",
     "python-multipart==0.0.33",
-    "pytest-asyncio==1.5.0"
+    "pytest-asyncio==1.5.0",
+    "pytest-xdist==3.8.0"
 ]
 
 [tool.poetry.group.dev.dependencies]
