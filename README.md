@@ -111,9 +111,10 @@ Back-end engineering ideas include Udemy courses https://shorturl.at/FmYgW and h
 ├── Dockerfile                            # Python 3.13 + Poetry image running seeder then Uvicorn
 ├── docker-compose.yml                    # Full stack: db (TLS), redis (mTLS), migrate, backend
 ├── docker-compose.test.yml               # Override for integration tests (tmpfs PG + ephemeral ports)
-├── pg_hba.conf                           # PostgreSQL SSL-only + SCRAM-SHA-256 access rules
-├── redis.conf                            # Redis 8 mTLS-only + volatile-lru + ACL configuration
-├── users.acl                             # Least-privilege Redis ACL definitions
+├── conf/
+│   ├── pg_hba.conf                       # PostgreSQL SSL-only + SCRAM-SHA-256 access rules
+│   ├── redis.conf                        # Redis 8 mTLS-only + volatile-lru + ACL configuration
+│   └── users.acl                         # Least-privilege Redis ACL definitions
 ├── pyproject.toml                        # Dependencies, pytest, ruff, pyright, pylint, bandit, alembic config
 ├── poetry.lock                           # Locked dependency graph
 └── .pre-commit-config.yaml               # Local pre-commit hooks (bandit, ruff, pyright, pylint)
@@ -197,11 +198,11 @@ Security is enforced across every service hop rather than treated as an aftertho
 
 ### Key Security Controls
 
-- **PostgreSQL Transport Hardening (`pg_hba.conf` + `docker-compose.yml`)**:
+- **PostgreSQL Transport Hardening (`conf/pg_hba.conf` + `docker-compose.yml`)**:
   - `hostnossl all all 0.0.0.0/0 reject` and `::/0 reject` block all unencrypted TCP connections.
   - `hostssl` mandates TLS with `ssl_min_protocol_version=TLSv1.3` and `scram-sha-256` authentication.
   - `scripts/init_roles_postgres_db.sh` enforces least privilege via `NOLOGIN` role groups (`oltp_readonly`, `oltp_readwrite`) and `ALTER DEFAULT PRIVILEGES FOR ROLE oltp_migrator`.
-- **Redis mTLS & ACL Isolation (`redis.conf` + `users.acl`)**:
+- **Redis mTLS & ACL Isolation (`conf/redis.conf` + `conf/users.acl`)**:
   - Plaintext port is completely disabled (`port 0`); only `tls-port 6379` is open with mandatory client certificate authentication (`tls-auth-clients yes`).
   - The built-in `default` user is disabled (`user default off`), and every application role is scoped by both command allowlist and keyspace pattern.
 - **API & Auth Hardening**:
@@ -458,7 +459,7 @@ POSTGRES_DB=study_backend
 POSTGRES_MIGRATOR_PASSWORD=change_me_migrator
 POSTGRES_APP_PASSWORD=change_me_app
 
-# Redis ACL passwords (matching users.acl)
+# Redis ACL passwords (matching conf/users.acl)
 REDIS_HEALTHCHECK_PASSWORD=change_me_healthcheck
 REDIS_CACHE_PASSWORD=change_me_cache
 REDIS_RATE_LIMIT_PASSWORD=change_me_ratelimit

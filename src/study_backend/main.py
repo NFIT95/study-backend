@@ -29,7 +29,7 @@ from study_backend.logger import setup_logging
 from study_backend.middleware import CorrelationIdMiddleware
 from study_backend.routers.v1.auth.router import router as router_auth_v1
 from study_backend.routers.v1.router_generic import router as router_generic_v1
-from study_backend.routers.v1.router_trades import router as router_trades_1
+from study_backend.routers.v1.router_trades import router as router_trades_v1
 from study_backend.utils import (
     check_postgres,
     check_redis,
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Study Backend API", version="0.1.0", lifespan=lifespan)
 app.include_router(router_generic_v1, prefix="/v1")
-app.include_router(router_trades_1, prefix="/v1")
+app.include_router(router_trades_v1, prefix="/v1")
 app.include_router(router_auth_v1, prefix="/v1/auth")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # pyright: ignore[reportArgumentType]

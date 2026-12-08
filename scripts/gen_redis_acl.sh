@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ENV_FILE="${1:-.env}"
-ACL_FILE="${2:-users.acl}"
+ACL_FILE="${2:-conf/users.acl}"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Error: '$ENV_FILE' not found." >&2
@@ -35,6 +35,8 @@ HEALTHCHECK_HASH="$(hash_password "$REDIS_HEALTHCHECK_PASSWORD")"
 CACHE_HASH="$(hash_password "$REDIS_CACHE_PASSWORD")"
 RATE_LIMIT_HASH="$(hash_password "$REDIS_RATE_LIMIT_PASSWORD")"
 ADMIN_HASH="$(hash_password "$REDIS_ADMIN_PASSWORD")"
+
+mkdir -p "$(dirname "$ACL_FILE")"
 
 cat > "$ACL_FILE" <<EOF
 user default off

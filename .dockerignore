@@ -31,7 +31,7 @@ Dockerfile*
 docker-compose*.yml
 docker-compose*.yaml
 .dockerignore
-redis.conf
+conf/
 
 # Tests, scripts & documentation
 tests/

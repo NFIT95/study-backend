@@ -66,7 +66,7 @@ services:
       - ./certs/postgres.crt:/tmp/certs/postgres.crt:ro
       - ./certs/postgres.key:/tmp/certs/postgres.key:ro
       - ./certs/ca.crt:/tmp/certs/ca.crt:ro
-      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./conf/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     entrypoint:
       - sh
       - -c
@@ -102,8 +102,8 @@ services:
       - "redis-server"
       - "/usr/local/etc/redis/redis.conf"
     volumes:
-      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
-      - ./users.acl:/etc/redis/users.acl:ro
+      - ./conf/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./conf/users.acl:/etc/redis/users.acl:ro
       - ./certs/ca.crt:/etc/redis/certs/ca.crt:ro
       - ./certs/redis.crt:/etc/redis/certs/redis.crt:ro
       - ./certs/redis.key:/etc/redis/certs/redis.key:ro
