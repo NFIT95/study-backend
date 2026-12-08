@@ -31,7 +31,7 @@ Dockerfile*
 docker-compose*.yml
 docker-compose*.yaml
 .dockerignore
-conf/
+confs/
 
 # Tests, scripts & documentation
 tests/

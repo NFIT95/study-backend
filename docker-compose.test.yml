@@ -18,7 +18,7 @@ services:
       - ./certs/postgres.crt:/tmp/certs/postgres.crt:ro
       - ./certs/postgres.key:/tmp/certs/postgres.key:ro
       - ./certs/ca.crt:/tmp/certs/ca.crt:ro
-      - ./conf/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./confs/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
 
   redis:
     container_name: !reset null

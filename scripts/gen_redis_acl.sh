@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ENV_FILE="${1:-.env}"
-ACL_FILE="${2:-conf/users.acl}"
+ACL_FILE="${2:-confs/users.acl}"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Error: '$ENV_FILE' not found." >&2
