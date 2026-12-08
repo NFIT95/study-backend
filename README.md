@@ -5,7 +5,7 @@ An asynchronous Python backend engineering study built to explore and practice p
 Modeled around a **commodity trading and logistics OLTP domain** (products, counterparties, carriers, locations, trades, shipments, and deliveries), the repository demonstrates end-to-end API design—including OAuth2/JWT authentication, read-through caching with dependency-aware invalidation, cursor-based pagination, Server-Sent Events (SSE) streaming, distributed rate limiting, structured JSON logging with correlation IDs, and split unit/integration test suites.
 
 Coded with the help of Gemini Neon, Gemini Hydrogen, via Google Antigravity IDE.
-Back-end engineering ideas include Udemy courses https://shorturl.at/FmYgW and https://shorturl.at/ZfbzT.
+Back-end engineering ideas include Udemy courses https://shorturl.at/FmYgW and https://shorturl.at/ZfbzT and book https://shorturl.at/0MDWu.
 
 ---
 
@@ -20,6 +20,7 @@ Back-end engineering ideas include Udemy courses https://shorturl.at/FmYgW and h
 - [Testing Strategy](#testing-strategy)
 - [Getting Started](#getting-started)
 - [Design Trade-offs & Study Notes](#design-trade-offs--study-notes)
+- [Potential Next Steps To Explore](#potential-next-steps-to-explore)
 
 ---
 
@@ -527,3 +528,19 @@ poetry run pip-audit
 - **Cache Invalidation via `SCAN` + `UNLINK`**: Dependency-aware invalidation (`ENRICHED_CACHE_DEPENDENCIES`) keeps reads consistent without coupling writes to specific query fingerprints. At very high key counts, Redis tag sets or versioned key namespaces (`epoch` counters) would avoid scanning.
 - **Rate Limiter Fallback**: Enabling `in_memory_fallback_enabled=True` favors API availability over strict cross-instance rate-limit consistency when Redis DB 2 is unreachable.
 - **Startup Seeder**: `src/study_backend/database/seeder.py` runs idempotently on container startup for convenient local demos; production deployments would separate seed/fixture loading from the API container entrypoint.
+
+---
+
+## Potential Next Steps to explore
+
+Potential architectural and operational enhancements to evolve this project further:
+
+- **Multi-Worker Single-Node Deployment (Gunicorn + Uvicorn Workers)**: Run FastAPI behind **Gunicorn** with `uvicorn.workers.UvicornWorker` to utilize multiple CPU cores on a single host, tuning SQLAlchemy's per-worker pool settings so `workers × (pool_size + max_overflow)` stays within PostgreSQL's `fastapi_app` connection limit.
+- **Reverse Proxy & Load Balancing (NGINX)**: Place **NGINX** in front of the FastAPI server(s) for external TLS termination, load balancing across API instances, request timeout/size enforcement, and SSE streaming passthrough (leveraging the existing `X-Accel-Buffering: no` header on `/stream`).
+- **Multi-Node Orchestration with Kubernetes (Minikube / Kind)**: Deploy horizontally scaled API replicas and multi-node PostgreSQL (e.g., **CloudNativePG** primary + read replicas) alongside Redis Sentinel on a local cluster such as **Minikube**, wiring Kubernetes liveness/readiness probes to `/health/live` and `/health/ready`, adding `HPA` autoscaling, and using `cert-manager` for automated mTLS certificate rotation.
+- **More Robust Rate Limiting**: Explore alternatives to `slowapi`—such as edge rate limiting in **NGINX/Envoy** or a native async Redis Lua token-bucket/sliding-window limiter—and key rate limits by authenticated `user_uuid` (falling back to client IP for `/v1/auth/login`) rather than relying solely on `get_remote_address`.
+- **Database Connection Pooling (`PgBouncer`)**: Introduce **PgBouncer** (transaction pooling) in front of PostgreSQL so scaling to multiple Gunicorn workers or Kubernetes pods does not exhaust `fastapi_app` database connections during traffic spikes or Redis outages.
+- **Observability (OpenTelemetry + Prometheus / Grafana)**: Build on the existing JSON logging and `X-Correlation-ID` propagation by adding **OpenTelemetry** distributed tracing across FastAPI → Redis → PostgreSQL and **Prometheus** metrics (request latency percentiles, cache hit/miss ratio, DB pool utilization, and `429` counts).
+- **Auth Maturity (Refresh Tokens, Revocation & RBAC)**: Extend the stateless JWT flow with short-lived access tokens, rotating refresh tokens, Redis-backed token revocation/logout, and **Role-Based Access Control (RBAC)** enforcing per-route permissions (e.g., read-only for `analyst`, read-write for `trader` and `admin`).
+- **Cache Resilience & O(1) Invalidation**: Add a **circuit breaker** around Redis to avoid paying timeout penalties on every request during an outage, **single-flight request coalescing** to prevent cache stampedes, and **versioned namespace keys (epoch counters)** to replace `SCAN` + `UNLINK` at high key counts.
+- **Automated Partition Lifecycle Management**: Use **`pg_partman`** (or a scheduled Kubernetes `CronJob`) to automatically pre-create future partitions and archive or drop expired ones for the partitioned `trades`, `shipments`, and `deliveries` tables.
